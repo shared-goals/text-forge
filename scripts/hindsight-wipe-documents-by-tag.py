@@ -15,7 +15,7 @@ from typing import Any
 
 from hindsight_common import ensure_no_proxy, quote_path_part, request_json
 
-DEFAULT_API_URL = "http://rock.lan:8889"
+DEFAULT_API_URL = "http://localhost:8889"
 DEFAULT_BANK_ID = "hermes"
 DEFAULT_DELAY = 0.1
 
