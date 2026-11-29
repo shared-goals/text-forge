@@ -164,3 +164,53 @@ def test_iter_documents_section_filter_accepts_anchor_alias():
     _chapter, section, _chunk_idx, _chunk_count, _chunk = docs[0]
     assert section["section_uid"] == "intro"
     assert section["anchor"] == "intro"
+
+
+# --- timestamp contract (2026-11-27): ISO changed_at, never "unset" ---
+
+
+def _item(metadata_value):
+    return hindsight_ingest.build_item(
+        content="chunk",
+        context_text="ctx",
+        document_id_value="doc-1",
+        metadata_value=metadata_value,
+        tags_value=["wtd"],
+        strategy=None,
+        observation_scopes=None,
+        update_mode="always",
+    )
+
+
+def test_build_item_timestamp_from_changed_at():
+    item = _item({"changed_at": "2026-11-27T10:00:00+04:00", "url": "u"})
+    assert item["timestamp"] == "2026-11-27T10:00:00+04:00"
+
+
+def test_build_item_timestamp_fallback_chain():
+    item = _item({"chapter_changed": "2026-10-01T00:00:00Z", "url": "u"})
+    assert item["timestamp"] == "2026-10-01T00:00:00Z"
+    item2 = _item({"commit_date": "2026-09-01", "url": "u"})
+    assert item2["timestamp"] == "2026-09-01"
+
+
+def test_build_item_no_timestamp_omits_key():
+    item = _item({"url": "u"})
+    assert "timestamp" not in item
+
+
+# --- co-authorship context (2026-11-28): the Text is collectively created,
+# no single "author"; Hermes is a reader-reflector, not a source of ideas
+
+
+def test_context_states_co_authorship():
+    item = hindsight_ingest.context(
+        {"title": "T", "chapter": "c", "status": "published"},
+        {"heading": "H", "section_uid": "s", "url": "u"},
+    )
+    assert "co-authored" in item
+    assert "Sergey Polyakov" in item
+    assert "Shag" in item
+    assert "authored by User" not in item
+    assert "the source author" not in item  # old single-author wording
+    assert "reader and reflector" in item

@@ -151,8 +151,13 @@ def context(chapter: dict[str, Any], section: dict[str, Any]) -> str:
         else "Draft"
     )
     return (
-        "WTD roots corpus source text is authored by User.\n"
-        "Assistant/Hermes role is reader and reflector of this text, not the source author.\n"
+        "WTD roots corpus is a collectively co-authored text. Co-authors include "
+        "Sergey Polyakov (bongiozzo; wrote the main part, first-person narration), "
+        "Shag (AI companion and co-author), the co-authors presented in the "
+        "'Экватор' chapter (p2-100-authors), and the writers of the books the text "
+        "references. Never attribute the text to a single author. "
+        "Hermes extracts facts as a reader and reflector, not as a source of the "
+        "text's ideas.\n"
         f"{chapter_label} chapter: «{chapter_title}», {chapter_slug}\n"
         f"Section: «{section_heading}», {section_uid}\n"
         f"URL: {url}"
@@ -176,9 +181,15 @@ def build_item(
         "document_id": document_id_value,
         "metadata": metadata_value,
         "tags": tags_value,
-        "timestamp": "unset",
         "update_mode": update_mode,
     }
+    changed_at = (
+        metadata_value.get("changed_at")
+        or metadata_value.get("chapter_changed")
+        or metadata_value.get("commit_date")
+    )
+    if changed_at:
+        item["timestamp"] = str(changed_at)
     if strategy:
         item["strategy"] = strategy
     if observation_scopes:
