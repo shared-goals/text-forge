@@ -199,25 +199,24 @@ def test_build_item_no_timestamp_omits_key():
     assert "timestamp" not in item
 
 
-# --- collaborative text context: the Text is a collective work, co-authors
-# are listed in the "Ekvator" chapter; no agents in the context, no single
-# "author"; Hermes is a reader-reflector, not a source of ideas
+# --- generic chunk context: text-forge is a generic tool. The chunk context
+# carries ONLY chapter metadata plus the generic extraction principle.
+# Project-specific framing (authorship, co-authors, text names, persons)
+# belongs to the content repo's retain mission (e.g. whattodo/RetainMission.md
+# applied to the bank strategy), never hard-coded here.
 
 
-def test_context_states_collaborative_text():
+def test_context_is_generic_no_project_persons():
     item = hindsight_ingest.context(
         {"title": "T", "chapter": "c", "status": "published"},
         {"heading": "H", "section_uid": "s", "url": "u"},
     )
-    # Russian context, corpus language
-    assert "совместный коллективный труд" in item
-    assert "Экватор" in item
-    assert "Сергей Поляков" in item
-    assert "автор" in item  # the prohibition phrase uses the word
-    # agents are NOT mentioned in the context at all
-    assert "Shag" not in item
-    assert "Agents" not in item
-    assert "agent" not in item
-    assert "authored by User" not in item
-    assert "the source author" not in item  # old single-author wording
-    assert "читатель-рефлектор" in item
+    assert "Published" in item
+    assert "Published chapter: «T», c" in item
+    assert "Section: «H», s" in item
+    assert "reader and reflector" in item
+    # hard-coded project specifics must never come back
+    for banned in ("Сергей", "Sergey", "bongiozzo", "Экватор",
+                   "Что мне делать", "Shag", "authored by User",
+                   "the source author"):
+        assert banned not in item, banned

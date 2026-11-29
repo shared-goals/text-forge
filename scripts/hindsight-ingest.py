@@ -151,11 +151,8 @@ def context(chapter: dict[str, Any], section: dict[str, Any]) -> str:
         else "Draft"
     )
     return (
-        "WTD roots corpus. Текст «Что мне делать?» — совместный коллективный "
-        "труд: соавторы перечислены в главе «Экватор» (p2-100-authors); "
-        "основную часть написал Сергей Поляков (bongiozzo) от первого лица. "
-        "Никогда не пиши «автор» и не приписывай Текст одному человеку. "
-        "Hermes извлекает факты как читатель-рефлектор, не как источник идей.\n"
+        "Hindsight ingests this chunk as a reader and reflector, not as a "
+        "source of ideas.\n"
         f"{chapter_label} chapter: «{chapter_title}», {chapter_slug}\n"
         f"Section: «{section_heading}», {section_uid}\n"
         f"URL: {url}"
