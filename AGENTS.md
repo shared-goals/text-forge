@@ -5,11 +5,21 @@ for building “text projects” (Markdown chapters -> MkDocs site + EPUB).
 
 There is also a sample content repo in `whattodo/` (used as a fixture/demo).
 
+## Stack
+
+- Language / runtime: Python >= 3.11 (`pyproject.toml`)
+- Package manager: `uv` (see `uv.lock`); `pandoc` required for EPUB generation
+- Run / check / lint: `make test` (i18n check + unit suite), `make format` (ruff), `cd whattodo && make serve|epub|all` (pipeline preview)
+- Owner: Shag; public repo of the shared-goals org
+- Access limits: none beyond normal file ownership; no live service (static build tooling)
+- Justified deviations: none — details for each Stack line live in the sections below (Key Paths, Tooling / Environment, Build commands)
+
 ## Key Paths
 
 - `text_forge/plugin.py`: MkDocs plugin (theme overrides, editor integration, dev save endpoint)
 - `text_forge/build.py`: Python build helpers wrapping the same scripts
-- `text_forge/cli.py`: CLI entrypoint (`text-forge epub|build|info`; `combine` is TODO)
+- `text_forge/cli.py`: CLI entrypoint (`text-forge epub|build|info|obsidian install`; `combine` is TODO)
+- `text_forge/obsidian/`: Obsidian plugin (`plugins/text-forge/`), Templater scripts (`scripts/`), templates (`templates/`), `hotkeys.json`, `templater.json`; installed into a vault via `text-forge obsidian install`
 - `scripts/mkdocs-combine.py`: Stage 1 combiner (mkdocs.yml nav-driven)
 - `scripts/pymdown-pandoc.lua`: Stage 2 Pandoc Lua filter (PyMdown blocks -> Pandoc-friendly)
 - `scripts/process-epub-meta.py`: Metadata placeholder processor for `epub/book_meta.yml`
@@ -133,30 +143,33 @@ Notes:
   than crash (see `scripts/mkdocs-combine.py`, `scripts/process-epub-meta.py`).
 - Keep action/workflow versions pinned and inputs documented.
 
-## Repo-Specific Agent Rules
+## Pipeline Stages
 
-Cursor rules:
+1) Combine chapters from `mkdocs.yml nav:` -> `build/text_combined.md` via `scripts/mkdocs-combine.py`
+2) Normalize PyMdown `/// ... ///` blocks -> `build/pandoc.md` via `scripts/pymdown-pandoc.lua`
+3) Process metadata placeholders from `epub/book_meta.yml` via `scripts/process-epub-meta.py`
+4) Render EPUB via `pandoc` + `epub/epub.css` -> `build/text_book.epub`
+5) Build MkDocs site into `site_dir`, then copy artifacts to `site_dir` root
 
-- None found (`.cursorrules` and `.cursor/rules/` do not exist).
+Notes:
 
-Copilot rules (from `.github/copilot-instructions.md`):
-
-- Pipeline stages:
-  1) Combine chapters from `mkdocs.yml nav:` -> `build/text_combined.md` via `scripts/mkdocs-combine.py`
-  2) Normalize PyMdown `/// ... ///` blocks -> `build/pandoc.md` via `scripts/pymdown-pandoc.lua`
-  3) Process metadata placeholders from `epub/book_meta.yml` via `scripts/process-epub-meta.py`
-  4) Render EPUB via `pandoc` + `epub/epub.css` -> `build/text_book.epub`
-  5) Build MkDocs site into `site_dir`, then copy artifacts to `site_dir` root
-
+- `scripts/mkdocs-combine.py` is nav-driven and performs content transformations:
+  adds a stable top anchor to each file's first H1 (derived from the file path),
+  rewrites internal links to anchors, replaces inner content of `/// details ... ///`
+  blocks with a source link, and appends chapter dates from frontmatter or Git history.
 - If you change `scripts/mkdocs-combine.py` or `scripts/pymdown-pandoc.lua`:
   - update fixtures in `scripts/fixtures/`
   - validate via `make CONTENT_ROOT=... test` (tests live in `scripts/tests.py`)
+- CI: the composite action in `action.yml` runs the same pipeline inside GitHub Actions
+  (no `uv`) with pinned `mkdocs`/`mkdocs-material`/plugin versions; keep the pins in sync
+  with `pyproject.toml` when bumping versions.
 
-- Packaging note:
-  - `pyproject.toml` installs `mkdocs/overrides` + `mkdocs/hooks` into
-    `sys.prefix/share/text-forge/...`
-  - `TextForgePlugin` looks there first and falls back to repo-relative paths for development
-  - Consequence: after editing anything under `scripts/`, `mkdocs/`, or `epub/`, the
-    installed copy is stale and tests keep using the old file. Refresh it with
-    `uv sync --offline --reinstall-package sg-text-forge` before running the pipeline
-    tests — a silently unchanged lua filter looks exactly like a broken rule.
+## Packaging Note
+
+- `pyproject.toml` installs `mkdocs/overrides` + `mkdocs/hooks` into
+  `sys.prefix/share/text-forge/...`
+- `TextForgePlugin` looks there first and falls back to repo-relative paths for development
+- Consequence: after editing anything under `scripts/`, `mkdocs/`, or `epub/`, the
+  installed copy is stale and tests keep using the old file. Refresh it with
+  `uv sync --offline --reinstall-package sg-text-forge` before running the pipeline
+  tests — a silently unchanged lua filter looks exactly like a broken rule.
