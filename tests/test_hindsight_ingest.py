@@ -199,22 +199,25 @@ def test_build_item_no_timestamp_omits_key():
     assert "timestamp" not in item
 
 
-# --- co-authorship context (2026-11-28): the Text is collectively created,
-# no single "author"; Hermes is a reader-reflector, not a source of ideas
+# --- collaborative text context: the Text is a collective work, co-authors
+# are listed in the "Ekvator" chapter; no agents in the context, no single
+# "author"; Hermes is a reader-reflector, not a source of ideas
 
 
-def test_context_states_co_authorship():
+def test_context_states_collaborative_text():
     item = hindsight_ingest.context(
         {"title": "T", "chapter": "c", "status": "published"},
         {"heading": "H", "section_uid": "s", "url": "u"},
     )
-    assert "Humans are the co-authors" in item
-    assert "Sergey Polyakov" in item
-    assert "companion" in item
-    # agents help humans and write most of the CODE, never the Text itself
-    assert "create most of the code" in item
-    assert "never co-authors of the Text" in item
-    assert "AI companion and co-author" not in item
+    # Russian context, corpus language
+    assert "совместный коллективный труд" in item
+    assert "Экватор" in item
+    assert "Сергей Поляков" in item
+    assert "автор" in item  # the prohibition phrase uses the word
+    # agents are NOT mentioned in the context at all
+    assert "Shag" not in item
+    assert "Agents" not in item
+    assert "agent" not in item
     assert "authored by User" not in item
     assert "the source author" not in item  # old single-author wording
-    assert "reader and reflector" in item
+    assert "читатель-рефлектор" in item
