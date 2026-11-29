@@ -208,13 +208,12 @@ def test_context_states_co_authorship():
         {"title": "T", "chapter": "c", "status": "published"},
         {"heading": "H", "section_uid": "s", "url": "u"},
     )
-    assert "co-authored" in item
-    assert "written by human co-authors" in item
+    assert "Humans are the co-authors" in item
     assert "Sergey Polyakov" in item
-    assert "Shag" in item
-    # Shag is a companion and co-creator, NOT a co-author of the Text
-    assert "co-creator" in item
-    assert "never a co-author" in item
+    assert "companion" in item
+    # agents help humans and write most of the CODE, never the Text itself
+    assert "create most of the code" in item
+    assert "never co-authors of the Text" in item
     assert "AI companion and co-author" not in item
     assert "authored by User" not in item
     assert "the source author" not in item  # old single-author wording
