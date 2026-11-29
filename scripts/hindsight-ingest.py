@@ -151,11 +151,13 @@ def context(chapter: dict[str, Any], section: dict[str, Any]) -> str:
         else "Draft"
     )
     return (
-        "WTD roots corpus is a collectively co-authored text. Co-authors include "
-        "Sergey Polyakov (bongiozzo; wrote the main part, first-person narration), "
-        "Shag (AI companion and co-author), the co-authors presented in the "
-        "'Экватор' chapter (p2-100-authors), and the writers of the books the text "
-        "references. Never attribute the text to a single author. "
+        "WTD roots corpus is a collectively co-authored text written by human "
+        "co-authors: Sergey Polyakov (bongiozzo; wrote the main part, first-person "
+        "narration), the co-authors presented in the 'Экватор' chapter "
+        "(p2-100-authors), and the writers of the books the text references. "
+        "Shag is the AI companion and co-creator working with the human co-authors "
+        "on the text — never a co-author of the text itself. "
+        "Never attribute the text to a single author. "
         "Hermes extracts facts as a reader and reflector, not as a source of the "
         "text's ideas.\n"
         f"{chapter_label} chapter: «{chapter_title}», {chapter_slug}\n"
