@@ -99,6 +99,35 @@ A review of a book whose frontmatter has no author.
 """
 
 
+BOOK_STATUS_ONLY_SHELF_MD = """---
+title: "Полка из фронтматтера"
+author: Автор Без Полки
+status: reading
+---
+
+## Рецензия
+
+A note whose body carries no `Полка:` line at all — the shape a rebuilt note has
+now that the generator retired that paragraph. The prefix must still name the
+shelf, and the only place left to take it from is frontmatter `status`.
+"""
+
+
+BOOK_CONFLICTING_SHELF_MD = """---
+title: "Полка из тела"
+author: Автор Противоречия
+status: unread
+---
+
+Полка: Прочтённые
+
+## Рецензия
+
+Frontmatter says `unread`, a leftover body line says Прочтённые — frontmatter is
+the authority, so the prefix must read «Недочитанные».
+"""
+
+
 BOOK_TITLED_REVIEW_MD = """---
 title: "Сказать жизни «Да»: психолог в концлагере"
 author: Виктор Франкл
@@ -291,6 +320,8 @@ BOOK_FIXTURES = {
     "no-review.md": BOOK_NO_REVIEW_MD,
     "no-mark.md": BOOK_NO_MARK_MD,
     "title-only.md": BOOK_TITLE_ONLY_MD,
+    "status-only-shelf.md": BOOK_STATUS_ONLY_SHELF_MD,
+    "conflicting-shelf.md": BOOK_CONFLICTING_SHELF_MD,
     "titled-review.md": BOOK_TITLED_REVIEW_MD,
     "titled-review-author.md": BOOK_TITLED_REVIEW_WITH_AUTHOR_MD,
     "both-shapes.md": BOOK_BOTH_SHAPES_MD,
@@ -406,6 +437,57 @@ def test_book_chapter_title_uses_title_and_author(tmp_path: Path):
         chapters["books/with-review"]["title"]
         == "Сказать жизни «Да»: психолог в концлагере — Виктор Франкл"
     )
+
+
+# --- the shelf label comes from frontmatter `status`, not from the body ------
+#
+# The generator retired the `Полка:` paragraph from book notes, so the body is no
+# longer a source for the shelf. The inventory reads `status` from frontmatter and
+# spells it with the SAME mapping books_changed groups a changelog by (derived
+# from the p3 generator's STATUS_SECTIONS), so a shelf list on the site, a
+# changelog heading and this prefix cannot disagree about what a shelf is called.
+
+
+def test_shelf_names_come_from_the_package_not_a_local_dictionary():
+    """One vocabulary for shelf wording, and the body-line reader is deleted."""
+    from text_forge.wtd_books_p3 import SHELF_NAMES
+
+    expected = {
+        "reading": "Читаю",
+        "wish": "Хочу прочитать",
+        "read": "Прочтённые",
+        "unread": "Недочитанные",
+    }
+    assert SHELF_NAMES == expected
+    assert wtd_inventory.SHELF_NAMES is SHELF_NAMES
+    # nothing left in the script that could read the retired paragraph back
+    assert not hasattr(wtd_inventory, "find_shelf_line")
+    assert not hasattr(wtd_inventory, "SHELF_LINE_RE")
+
+
+def test_review_prefix_names_the_shelf_from_frontmatter_without_a_body_line(tmp_path):
+    """A rebuilt note (no `Полка:` paragraph) still gets its shelf in the prefix."""
+    book = build_chapters(tmp_path)["books/status-only-shelf"]
+    text = book["sections"][0]["text"]
+    assert text.startswith("Книга: «Полка из фронтматтера» — Автор Без Полки.")
+    assert "Полка: Читаю." in text
+
+
+def test_review_prefix_prefers_frontmatter_status_over_a_body_label(tmp_path):
+    """Frontmatter is the authority: a leftover body label must not win."""
+    book = build_chapters(tmp_path)["books/conflicting-shelf"]
+    text = book["sections"][0]["text"]
+    assert "Полка: Недочитанные." in text
+    assert "Полка: Прочтённые." not in text
+
+
+def test_review_prefix_omits_the_shelf_for_a_status_naming_no_shelf():
+    """`status: none`, an odd status, or no status at all: no label, no leak."""
+    for status in ("none", "вручно", None, ""):
+        frontmatter = {"title": "Т", "author": "А"}
+        if status is not None:
+            frontmatter["status"] = status
+        assert wtd_inventory.book_prefix(frontmatter) == "Книга: «Т» — А.", status
 
 
 def test_review_prefix_omits_rating_when_frontmatter_has_no_my_mark(tmp_path: Path):

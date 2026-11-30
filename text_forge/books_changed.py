@@ -35,7 +35,7 @@ from typing import Any
 
 import yaml
 
-from text_forge.wtd_books import SHELF_NAMES
+from text_forge.wtd_books_p3 import SHELF_NAMES
 from text_forge.wtd_links import split_frontmatter
 
 # `**/*.md`: notes at any depth under text/books, including depth 1.

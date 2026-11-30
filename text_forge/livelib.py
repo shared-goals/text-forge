@@ -295,21 +295,21 @@ class LivelibClient:
         return records
 
     def books(self, user_id: int, shelves=("read", "reading", "unread", "want")) -> list[dict]:
-        """Union of shelves → wtd_books input schema (livelib-books.json)."""
+        """Merge shelves and export the original LiveLib rating as `my_mark`."""
         merged: dict[str, dict] = {}
         for shelf in shelves:
             for r in self.shelf(user_id, shelf):
                 cur = merged.get(r["edition_id"])
                 if cur is None or _STATUS_RANK[r["status"]] < _STATUS_RANK[cur["status"]]:
                     merged[r["edition_id"]] = cur = dict(r)
-                if cur.get("my_mark") is None and r["my_mark"] is not None:
-                    cur["my_mark"] = r["my_mark"]
+                if not cur.get("rating") and r.get("rating"):
+                    cur["rating"] = r["rating"]
         return [{
             "book_url": f"https://www.livelib.ru/book/{b['edition_id']}",
             "title": b["title"],
             "author": b["author"],
             "status": b["status"],
-            "my_mark": b["my_mark"],
+            "my_mark": b.get("rating") or None,
         } for b in merged.values()]
 
     @classmethod

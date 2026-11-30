@@ -216,6 +216,7 @@ STATUS_SECTIONS = (
     ("Прочтённые", "read"),
     ("Недочитанные", "unread"),
 )
+SHELF_NAMES = {status: name for name, status in STATUS_SECTIONS}
 
 
 def render_status_sections(books_dir) -> tuple[str, list[dict]]:

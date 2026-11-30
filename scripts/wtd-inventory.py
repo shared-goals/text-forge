@@ -14,6 +14,7 @@ import argparse
 import json
 import re
 import subprocess
+import sys
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -28,12 +29,18 @@ from wtd_sections_common import (
     anchored_headings,
 )
 
+# Support running the checkout script as well as the installed copy.
+REPO = Path(__file__).resolve().parents[1]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from text_forge.wtd_books_p3 import SHELF_NAMES
+
 # Books live in a dedicated docs_dir subfolder; their chapters are reviews,
 # not anchor-addressed articles, so they get a synthetic `review` section.
 BOOKS_DIR_PREFIX = "books/"
 REVIEW_HEADING = "Рецензия"
 REVIEW_SECTION_UID = "review"
-SHELF_LINE_RE = re.compile(r"^Полка:\s*(.+?)\s*$", re.MULTILINE)
 REVIEW_HEADING_RE = re.compile(r"^##\s+" + REVIEW_HEADING + r"\s*$")
 #: the new shape: any H2 carrying the `review` id attribute, whatever its text
 REVIEW_ANCHOR_HEADING_RE = re.compile(r"^##\s+.+?\s*\{[^}]*\}\s*$")
@@ -340,12 +347,6 @@ def find_heading_line(lines: list[str], heading_re: re.Pattern[str]) -> int | No
     return None
 
 
-def find_shelf_line(body: str) -> str | None:
-    """Return the value of the body-level `Полка: <shelf>` line, if any."""
-    match = SHELF_LINE_RE.search(body)
-    return match.group(1).strip() if match else None
-
-
 def book_title(frontmatter: dict[str, Any], fallback: str) -> str:
     title = (frontmatter_value(frontmatter, "title") or "").strip()
     author = (frontmatter_value(frontmatter, "author") or "").strip()
@@ -354,10 +355,17 @@ def book_title(frontmatter: dict[str, Any], fallback: str) -> str:
     return fallback
 
 
-def book_prefix(frontmatter: dict[str, Any], shelf: str | None) -> str:
+def book_prefix(frontmatter: dict[str, Any]) -> str:
     """One-line provenance prefix for a book review chunk.
 
-    Parts are appended only when present: title/author, my_mark, shelf.
+    Parts are appended only when present: title/author, my_mark, shelf. The
+    shelf is spelled from frontmatter `status` through SHELF_NAMES — the mapping
+    derived from the p3 generator's STATUS_SECTIONS, the one books_changed also
+    groups a changelog by — so this label, the shelf lists on the site and the
+    changelog headings are one vocabulary by construction. The note's body is not
+    consulted: the generator retired the `Полка:` paragraph, so the body is no
+    longer a source of this fact, and a status naming no shelf (`none`, missing,
+    a hand-written value) appends no label.
     """
     title = (frontmatter_value(frontmatter, "title") or "").strip()
     author = (frontmatter_value(frontmatter, "author") or "").strip()
@@ -371,6 +379,8 @@ def book_prefix(frontmatter: dict[str, Any], shelf: str | None) -> str:
     mark = frontmatter_value(frontmatter, "my_mark")
     if mark and mark.strip():
         parts.append(f"Оценка: {mark.strip()}.")
+    status = (frontmatter_value(frontmatter, "status") or "").strip().lower()
+    shelf = SHELF_NAMES.get(status)
     if shelf:
         parts.append(f"Полка: {shelf}.")
     return " ".join(parts)
@@ -416,7 +426,6 @@ def find_review_heading(
 def book_sections(
     *,
     lines: list[str],
-    body: str,
     frontmatter: dict[str, Any],
     repo_root: Path,
     base_url: str | None,
@@ -428,8 +437,8 @@ def book_sections(
 ) -> list[Section]:
     """Book files yield at most one `review` section (see find_review_heading).
 
-    `## Цитаты` and the shelf/preamble lines are deliberately never sections,
-    so books without a review never enter the ingest.
+    `## Цитаты` and the preamble lines are deliberately never sections, so books
+    without a review never enter the ingest.
     """
     found = find_review_heading(lines)
     if found is None:
@@ -446,7 +455,7 @@ def book_sections(
     end_line = max(start, end)
 
     raw = section_text(lines, start, end_line)
-    prefix = book_prefix(frontmatter, find_shelf_line(body))
+    prefix = book_prefix(frontmatter)
     text = f"{prefix}\n\n{raw}" if prefix else raw
 
     return [
@@ -500,7 +509,6 @@ def build_chapter(
         # Books are review-only: no review heading -> no sections -> never ingested.
         sections = book_sections(
             lines=lines,
-            body=body,
             frontmatter=frontmatter,
             repo_root=repo_root,
             base_url=base_url,

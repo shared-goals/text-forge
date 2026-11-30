@@ -175,7 +175,7 @@ def test_books_merges_shelves_with_status_priority():
     books = LivelibClient(transport=t).books(345497)
     by_id = {b["book_url"].rsplit("/", 1)[-1]: b for b in books}
     assert by_id["100"]["status"] == "read"       # read wins over unread
-    assert by_id["100"]["my_mark"] == 4
+    assert by_id["100"]["my_mark"] == 8
     assert by_id["200"]["status"] == "unread"
     assert by_id["200"]["book_url"] == "https://www.livelib.ru/book/200"
 
@@ -188,7 +188,63 @@ def test_books_keeps_a_mark_from_the_losing_shelf():
         "/arts/": api_page([]),
     })
     books = LivelibClient(transport=t).books(345497)
-    assert len(books) == 1 and books[0]["my_mark"] == 3
+    assert len(books) == 1 and books[0]["my_mark"] == 6
+
+
+def test_books_exports_the_shelf_rating_verbatim():
+    """The WTD export boundary carries LiveLib's own 0-10 mark, not the rounding.
+
+    `shelf()` keeps BOTH shapes (raw `rating`, legacy rounded `my_mark`) and its
+    own tests pin that; `books()` — what export_all and wtd_books_build.export
+    write — takes the RAW one and outputs it under the existing `my_mark` key.
+    So an odd mark survives instead of collapsing into its neighbour: 7 stays 7
+    (rounding calls it 4, exactly what an 8 becomes) and 1 stays 1 (rounding
+    calls it 0, i.e. "no mark at all").
+    """
+    t, _ = route({
+        "/arts/reads": api_page([collection(1, 100, "А", rating=7),
+                                collection(2, 200, "Б", rating=1),
+                                collection(3, 300, "В", rating=10)]),
+        "/arts/": api_page([]),
+    })
+    books = LivelibClient(transport=t).books(345497)
+    by_id = {b["book_url"].rsplit("/", 1)[-1]: b for b in books}
+    assert by_id["100"]["my_mark"] == 7
+    assert by_id["200"]["my_mark"] == 1
+    assert by_id["300"]["my_mark"] == 10
+
+
+def test_books_export_reports_no_mark_for_a_zero_rating():
+    """A shelf mark of 0 exports None, so the note writes no `my_mark:` line —
+    unchanged from before. A real mark of 1 is NOT this case: see
+    test_books_unrated_winner_takes_the_odd_rating_of_the_losing_shelf."""
+    t, _ = route({
+        "/arts/reads": api_page([collection(1, 100, "А", rating=0)]),
+        "/arts/": api_page([]),
+    })
+    books = LivelibClient(transport=t).books(345497)
+    assert books[0]["my_mark"] is None
+
+
+def test_books_unrated_winner_takes_the_odd_rating_of_the_losing_shelf():
+    """The "winner is unrated" fallback checks the RAW rating, not the rounding.
+
+    A mark of 1 rounds to 0, so the legacy rounded field reports None for it;
+    "no mark" has to mean "no rating at all", or a 1 written on a losing shelf
+    is discarded as noise. And the first nonzero rating wins: a 7 already held
+    by the winner is not overwritten by a later 8. Status priority is untouched.
+    """
+    t, _ = route({
+        "/arts/reads": api_page([collection(1, 100, "Зона", rating=0),
+                                collection(5, 300, "Идиот", rating=7)]),
+        "/arts/unreads": api_page([collection(2, 100, "Зона", rating=1),
+                                  collection(6, 300, "Идиот", rating=8)]),
+        "/arts/": api_page([]),
+    })
+    books = LivelibClient(transport=t).books(345497)
+    by_id = {b["book_url"].rsplit("/", 1)[-1]: b for b in books}
+    assert by_id["100"]["status"] == "read" and by_id["100"]["my_mark"] == 1
+    assert by_id["300"]["status"] == "read" and by_id["300"]["my_mark"] == 7
 
 
 # ------------------------------------------------------- quotes / reviews
@@ -420,7 +476,7 @@ def test_legacy_fetch_callable_still_drives_the_client():
     fetch, seen = legacy(pages)
     c = LivelibClient(fetch=fetch)
     books = c.books(345497, shelves=("read",))
-    assert books[0]["title"] == "Зона" and books[0]["my_mark"] == 4
+    assert books[0]["title"] == "Зона" and books[0]["my_mark"] == 8
     assert c.quotes(345497) == [{"id": 1}]
     assert all(u.startswith(BASE) for u in seen)
 
@@ -484,7 +540,7 @@ def test_export_all_writes_the_three_files(tmp_path):
                      "livelib-reviews-api.json": 1}
     books = json.loads((tmp_path / "livelib-books.json").read_text(encoding="utf-8"))
     assert books == [{"book_url": "https://www.livelib.ru/book/100", "title": "Зона",
-                     "author": "Лев Толстой", "status": "read", "my_mark": 4}]
+                     "author": "Лев Толстой", "status": "read", "my_mark": 8}]
     assert json.loads((tmp_path / "livelib-quotes-api.json").read_text(encoding="utf-8")) == \
         [{"id": 1}, {"id": 2}]
 

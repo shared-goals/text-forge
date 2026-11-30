@@ -15,6 +15,7 @@ from mkdocs.config.defaults import MkDocsConfig
 from mkdocs.plugins import BasePlugin
 
 from text_forge.video import render_markers, unrendered_markers
+from text_forge.wtd_books_p3 import SHELF_NAMES
 
 log = logging.getLogger("mkdocs.plugins.text-forge")
 
@@ -216,6 +217,17 @@ class TextForgePlugin(BasePlugin):
                     f"text-forge: unrendered video marker in {page.file.src_uri}:"
                     f"{line_number}: {line[:120]}"
                 )
+        if _is_book_page(page):
+            meta = getattr(page, "meta", {})
+            shelf = SHELF_NAMES.get(str(meta.get("status", "")).strip().lower())
+            mark = meta.get("my_mark")
+            properties = []
+            if shelf:
+                properties.append(f"Полка: {shelf}")
+            if type(mark) is int and 1 <= mark <= 10:
+                properties.append(f"Оценка: {mark}/10")
+            if properties:
+                markdown = "\n\n".join([*properties, markdown])
         return markdown
 
     def on_env(self, env, config, files):

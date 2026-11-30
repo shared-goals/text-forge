@@ -654,19 +654,24 @@ class TestRenderNote:
 
 
 class TestNoteProperties:
-    """The property block: three short paragraphs under the frontmatter.
+    """The property block: the short paragraphs under the frontmatter.
 
     The byline used to crowd author, source and shelf into ONE line joined by
     ` — `, which read badly in both Obsidian and mkdocs. The block spells them
-    out instead — `Автор:` / `Полка:` / `Ссылка:` — each on its own paragraph,
-    so every property is its own line wherever the page is rendered.
+    out instead — `Автор:` / `Ссылка:` — each on its own paragraph, so every
+    property is its own line wherever the page is rendered.
 
     Same provenance rule as the byline had: every line comes from data the note
     already declares, a line is omitted when its data is absent, and when no
     line survives the block is not written at all (no empty paragraphs to
     puzzle over). The frontmatter itself is untouched — this is a RENDERING.
-    «Полка» carries the SHELF NAME (the same wording the p3 shelf lists use),
-    not a verb form, and «Ссылка» is a markdown link whose text IS the url.
+    «Ссылка» is a markdown link whose text IS the url.
+
+    The shelf line «Полка: <shelf>» is RETIRED from the page (pinned by
+    `test_no_shelf_paragraph_any_status_keeps_status_in_frontmatter`): the
+    frontmatter declares `status:`, the p3 bibliography groups the notes under
+    the same names, and the inventory prints that wording in its own review
+    prefix — see tests/test_wtd_inventory.py.
     """
 
     URL = "https://www.livelib.ru/book/1000443129"
@@ -755,8 +760,8 @@ class TestNoteProperties:
 
     # ------------------------------------------------------------- full block
 
-    def test_full_block_is_three_paragraphs(self):
-        """Author, shelf, link — the exact text, in that order, blank between.
+    def test_full_block_is_two_paragraphs(self):
+        """Author, link — the exact text, in that order, blank between.
 
         Built on a REAL entry (via `group_export`, the same source as the other
         `render_note` tests): its frontmatter `livelib_book` is the id the note
@@ -779,7 +784,7 @@ class TestNoteProperties:
         lines = md.split("\n")
         close = lines.index("---", 1)
         assert lines[close] == "---"
-        # one blank line after the fence, then the three paragraphs, each on its
+        # one blank line after the fence, then the two paragraphs, each on its
         # own line and separated from the next by a blank line. Cut before any
         # content below: a quote source line shares the ` — ` shape.
         tail = "\n".join(lines[close + 1 :])
@@ -787,12 +792,7 @@ class TestNoteProperties:
             [tail.index(x) for x in ("## ", "^quote_") if x in tail], default=len(tail)
         )
         assert tail[:cut] == (
-            "\n"
-            "Автор: Анатолий Рыбаков\n"
-            "\n"
-            "Полка: Прочтённые\n"
-            "\n"
-            f"Ссылка: [{self.URL}]({self.URL})\n"
+            "\n" "Автор: Анатолий Рыбаков\n" "\n" f"Ссылка: [{self.URL}]({self.URL})\n"
         )
         # the frontmatter still carries the same values: the block is rendering
         assert f'livelib_book: "{self.URL}"' in md
@@ -838,7 +838,7 @@ class TestNoteProperties:
         assert keys == ["title", "author", "tags", "status", "livelib_book"]
         # the block's labels stay out of the frontmatter: it carries raw fields,
         # the Russian property names are a rendering only
-        for label in ("Автор:", "Полка:", "Ссылка:"):
+        for label in ("Автор:", "Ссылка:"):
             assert label not in fm
         # the body carries no leftover source line: the block occupies it whole,
         # and the only livelib url in it is the one the «Ссылка» paragraph links
@@ -852,78 +852,64 @@ class TestNoteProperties:
         assert link == f"Ссылка: [{self.URL}]({self.URL})"
         assert body.count(self.URL) == 2
 
-    # ------------------------------------------------- shelf name single source
+    # -------------------------------------------------- the shelf line is gone
 
-    def test_polkawording_is_the_shelf_name_from_p3(self):
-        """«Полка» prints the STATUS_SECTIONS name — derived, never duplicated.
+    def test_no_shelf_paragraph_any_status_keeps_status_in_frontmatter(self):
+        """The shelf is frontmatter only: no `Полка:` paragraph on the page.
 
-        Every status the p3 generator knows gets its shelf name verbatim; a
-        status outside that pair list gets no line at all.
+        The block lost ONE line, the shelf — `status:` already declares it and
+        the p3 bibliography groups the notes by it, so the paragraph restated
+        what the page carries. No status puts a shelf line back: neither the four
+        the p3 generator names, nor a hand-written one, nor none/empty. And the
+        status itself still reaches the frontmatter verbatim, including a status
+        no shelf names — that part of the contract did not move.
         """
         from text_forge.wtd_books_p3 import STATUS_SECTIONS
 
-        name_by_status = {status: name for name, status in STATUS_SECTIONS}
-        assert len(name_by_status) == len(STATUS_SECTIONS)
-        for status, shelf in name_by_status.items():
+        statuses = [s for _name, s in STATUS_SECTIONS] + ["вручно", None, ""]
+        for status in statuses:
             md = render_note(self.entry(status=status))
-            assert f"Полка: {shelf}" in self.props(md), (status, shelf)
-        # the reading shelf really is «Читаю» — the shape a reader sees
-        assert "Полка: Читаю" in self.props(render_note(self.entry(status="reading")))
-        # an unknown status is no shelf: no line, and no raw value leaked into
-        # the block (the frontmatter keeping what the export said is fine — it
-        # is the raw source, not the rendering)
-        md = render_note(self.entry(status="вручно"))
-        assert not any(l.startswith("Полка:") for l in self.props(md))
-        assert "вручно" not in self._body(md)
+            assert "Полка" not in md, status
+            assert f"status: {status or 'none'}" in md, status
+        assert self.props(md) == [
+            "Автор: Анатолий Рыбаков",
+            f"Ссылка: [{self.URL}]({self.URL})",
+        ]
 
     # ------------------------------------------------------------- line omission
 
     def test_invalid_author_drops_the_author_line_only(self):
         """A rating in the author field is no name — the block must not lie."""
         md = render_note(self.entry(author="4,6"))
-        assert self.props(md) == [
-            "Полка: Прочтённые",
-            f"Ссылка: [{self.URL}]({self.URL})",
-        ]
+        assert self.props(md) == [f"Ссылка: [{self.URL}]({self.URL})"]
 
     def test_initials_only_author_drops_the_author_line(self):
         md = render_note(self.entry(author="А. Ф."))
         assert not any(l.startswith("Автор:") for l in self.props(md))
 
-    def test_none_status_drops_the_shelf_line_only(self):
-        """`status: none` says "on no shelf" — so no «Полка», but the rest stays."""
-        md = render_note(self.entry(status=None))
-        assert self.props(md) == [
-            "Автор: Анатолий Рыбаков",
-            f"Ссылка: [{self.URL}]({self.URL})",
-        ]
-
     def test_no_numeric_id_drops_the_link_line_only(self):
-        """A url with no numeric id has no page to point at: two lines stay and
-        no dangling third one is padded in."""
+        """A url with no numeric id has no page to point at: the author line
+        stays and no dangling one is padded in."""
         entry = self.entry()
         entry["book"]["book_url"] = "no-id-here"
         md = render_note(entry)
-        assert self.props(md) == [
-            "Автор: Анатолий Рыбаков",
-            "Полка: Прочтённые",
-        ]
+        assert self.props(md) == ["Автор: Анатолий Рыбаков"]
         assert not any("livelib.ru" in l for l in self.props(md))
 
     def test_all_lines_absent_writes_no_block(self):
-        """No author, no shelf, no id: the page opens with its content.
+        """No author, no id: the page opens with its content.
 
-        A rating is no name, `status: none` is no shelf, a url with no id is no
-        page — nothing survives, so nothing is printed and no blank paragraph is
-        left behind the frontmatter.
+        A rating is no name and a url with no id is no page — nothing survives,
+        so nothing is printed and no blank paragraph is left behind the
+        frontmatter.
         """
-        entry = self.entry(author="4,6", status="none", book="no-id-here")
+        entry = self.entry(author="4,6", book="no-id-here")
         md = render_note(entry)
         lines = md.rstrip("\n").split("\n")
         close = lines.index("---", 1)
         assert lines[close] == "---"
         assert self.props(md) == []
-        for label in ("Автор:", "Полка:", "Ссылка:"):
+        for label in ("Автор:", "Ссылка:"):
             assert label not in self._body(md)
         # the frontmatter fence is not glued to prose, and no run of blank
         # lines was inserted where the block would have been
@@ -952,7 +938,8 @@ class TestNoteProperties:
     def test_order_block_quotes_without_review(self):
         md = render_note(self.entry(quotes=[self.quote(101)]))
         lines = [l for l in md.split("\n") if l.strip()]
-        assert lines.index("## Цитаты") > lines.index("Полка: Прочтённые")
+        # the block's last line (the source link) still precedes the quotes
+        assert lines.index("## Цитаты") > lines.index(self.props(md)[-1])
         assert "## Рецензия" not in md
 
     def test_page_order_survives_two_renders(self):
@@ -2684,7 +2671,7 @@ class TestBuildExport:
         assert counts["livelib-books.json"] == len(expected) == 2
         by_id = {b["book_url"].rsplit("/", 1)[-1]: b for b in expected}
         assert by_id["100"]["status"] == "read"
-        assert by_id["100"]["my_mark"] == 4  # mark kept from the losing unread record
+        assert by_id["100"]["my_mark"] == 8  # the winning read record's own rating
 
     def test_export_prints_no_second_shelf_line(self, tmp_path, monkeypatch, capsys):
         """shelf() already prints one progress line per shelf; export() must not
