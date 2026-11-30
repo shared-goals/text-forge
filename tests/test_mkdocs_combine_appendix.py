@@ -40,6 +40,11 @@ SITE_URL = "https://text.sharedgoals.ru/"
 BOOK_HEADER = re.compile(r"^(#{1,6})\s+(.*?)\s*(?:\{#([^}]+)\})?\s*$", re.MULTILINE)
 
 
+def script_source() -> str:
+    """The combine script's own text — the file under test, not a copy."""
+    return SCRIPT_PATH.read_text(encoding="utf-8")
+
+
 def combine(config_path, **kwargs):
     """Run mkdocs mode and return (text, cited-slugs, captured stderr).
 
@@ -126,17 +131,16 @@ tags:
 status: unread
 livelib_book: "https://www.livelib.ru/book/1003047920"
 livelib_review: "https://www.livelib.ru/review/3575245"
+my_mark: 7
 ---
-
-Автор: Алексей Дубас
-
-Полка: Непрочитённые
-
-Ссылка: [https://www.livelib.ru/book/1003047920](https://www.livelib.ru/book/1003047920)
 
 ## Много счастья без занудства {#review}
 
 Странно, что рецензия только одна
+
+/// details | Сноска рукой автора
+Тело старой сноски — контент, не свойства заметки.
+///
 
 ## Цитаты
 
@@ -161,9 +165,8 @@ author: Петр Вайль, Александр Генис
 tags:
   - book
 status: read
+livelib_book: "https://www.livelib.ru/work/1000880978-rodnaya-rech"
 ---
-
-Автор: Петр Вайль, Александр Генис
 
 ## Цитаты
 
@@ -178,11 +181,8 @@ AKUNIN_MD = """---
 title: "Азазель"
 author: Борис Акунин
 status: read
+livelib_book: "https://www.livelib.ru/book/1003629901"
 ---
-
-Автор: Борис Акунин
-
-Ссылка: [https://www.livelib.ru/book/1003629901](https://www.livelib.ru/book/1003629901)
 """
 
 
@@ -202,6 +202,12 @@ def write_project(
     for slug, text in notes.items():
         (docs / "books" / f"{slug}.md").write_text(text, encoding="utf-8")
     return root / "mkdocs.yml"
+
+
+def frontmatter(text: str) -> str:
+    """The note's own frontmatter block, fences included."""
+    assert text.startswith("---\n")
+    return text[: text.index("\n---", 3) + 4]
 
 
 def book_section(text: str, slug: str) -> str:
@@ -286,7 +292,131 @@ class TestAppendixSection:
         assert "livelib_book" not in section
         assert "tags:" not in section
         # the note's own body survived
-        assert "Полка: Непрочитённые" in section
+        assert "Странно, что рецензия только одна" in section
+
+    def test_attribution_lands_after_the_heading_and_before_the_review(
+        self, tmp_path
+    ):
+        """The appendix carries the author and the clickable source, from the
+        same function the site uses — the note's frontmatter is the only source
+        of both, so a rebuilt note (body starts at the review) still attributes.
+        """
+        config = write_project(tmp_path)
+        text, _, _ = combine(config)
+        section = book_section(text, "dubas-momenty-schastya")
+        lines = [l for l in section.split("\n") if l.strip()]
+        assert lines[0] == "## Много счастья без занудства {#dubas-momenty-schastya}"
+        assert lines[1] == "Автор: Алексей Дубас"
+        assert lines[2] == (
+            "Ссылка: [https://www.livelib.ru/book/1003047920]"
+            "(https://www.livelib.ru/book/1003047920)"
+        )
+        # the review is what follows the attribution
+        assert lines[3].startswith("### ")
+        # the body carries no duplicate of either line
+        assert section.count("Автор: Алексей Дубас") == 1
+        assert section.count("Ссылка: [https://www.livelib.ru/book/1003047920]") == 1
+
+    def test_a_stored_work_url_is_not_rewritten_into_a_book_url(self, tmp_path):
+        """A note naming a work sends the reader to that work: /work/ and /book/
+        are different LiveLib objects, so the stored path segment is kept."""
+        config = write_project(tmp_path)
+        text, _, _ = combine(config)
+        section = book_section(text, "vayl-rodnaya-rech")
+        url = "https://www.livelib.ru/work/1000880978-rodnaya-rech"
+        assert f"Ссылка: [{url}]({url})" in section
+        assert "/book/" not in section
+
+    def test_no_shelf_and_no_rating_in_the_appendix(self, tmp_path):
+        """The EPUB reader gets attribution, not the site's shelf/rating lines.
+
+        The fixture note declares a real `status:` and `my_mark:` — the site
+        renders those for its own reader — and the combined document the EPUB is
+        built from must not carry them.
+        """
+        config = write_project(tmp_path)
+        text, _, _ = combine(config)
+        assert "status: unread" in frontmatter(DUBAS_MD)  # the fact is declared
+        assert "my_mark: 7" in frontmatter(DUBAS_MD)
+        assert "Полка:" not in text
+        assert "Оценка:" not in text
+
+    def test_legacy_body_property_lines_are_left_as_body_text(self, tmp_path):
+        """A note not yet regenerated still reads: its old property paragraphs
+        are body text, and nothing here silently deduplicates them.
+
+        The lines are kept where they are (after the attribution, before the
+        review), so the reader sees the old note until the corpus is rebuilt.
+        """
+        legacy = DUBAS_MD.replace(
+            "## Много счастья без занудства {#review}",
+            "Полка: Непрочитённые\n\n## Много счастья без занудства {#review}",
+        )
+        config = write_project(tmp_path, books={"dubas-momenty-schastya": legacy})
+        text, _, _ = combine(config)
+        section = book_section(text, "dubas-momenty-schastya")
+        lines = [l for l in section.split("\n") if l.strip()]
+        # generated attribution first, then the note's own leftover line
+        assert lines[1] == "Автор: Алексей Дубас"
+        assert lines[3] == "Полка: Непрочитённые"
+
+    def test_note_without_attribution_data_gets_no_lines(self, tmp_path):
+        """A note carrying neither author nor source starts at its review."""
+        bare = VAYL_MD.replace(
+            'author: Петр Вайль, Александр Генис\n', "").replace(
+            'livelib_book: "https://www.livelib.ru/work/1000880978-rodnaya-rech"\n', ""
+        )
+        config = write_project(tmp_path, books={"vayl-rodnaya-rech": bare})
+        text, _, _ = combine(config)
+        section = book_section(text, "vayl-rodnaya-rech")
+        assert "Автор:" not in section
+        assert "Ссылка:" not in section
+        # the section is still a real section, with its quotes
+        assert "### Цитаты" in section
+        assert "#### 1 {#vayl-rodnaya-rech-quote_1}" in section
+
+    def test_the_script_imports_the_package_the_way_its_siblings_do(self):
+        """The appendix shares its attribution with the site, so the script has
+        to reach `text_forge` from BOTH places it runs: the checkout
+        (`python scripts/mkdocs-combine.py`) and the installed shared-data copy
+        (`sys.prefix/share/text-forge/scripts/`, which has no package beside it).
+
+        Same convention as `scripts/wtd-inventory.py`: a `REPO` derived from the
+        script's own path, put on `sys.path`, then a plain package import. No
+        `sys.modules` surgery and no filesystem probing beyond that.
+        """
+        src = script_source()
+        assert re.search(
+            r"^REPO = Path\(__file__\)\.resolve\(\)\.parents\[1\]$", src, re.MULTILINE
+        )
+        assert "if str(REPO) not in sys.path:" in src
+        assert re.search(
+            r"^from text_forge\.book_attribution import render_book_attribution$",
+            src,
+            re.MULTILINE,
+        )
+        # and the top-level imports keep MkDocs out of the EPUB path: the
+        # script feeds pandoc, it does not render a site
+        top_imports = [
+            l for l in src.split("\n") if l.startswith(("import ", "from "))
+        ]
+        assert not any("mkdocs." in l for l in top_imports)
+
+    def test_the_installed_copy_is_the_same_script(self):
+        """The script the CLI runs lives under `sys.prefix/share`; it must carry
+        the same attribution call, or the EPUB silently keeps the old output
+        while `scripts/` reads right. Refresh with
+        `uv sync --offline --reinstall-package sg-text-forge`."""
+        installed = (
+            pathlib.Path(sys.prefix)
+            / "share"
+            / "text-forge"
+            / "scripts"
+            / "mkdocs-combine.py"
+        )
+        if not installed.exists():
+            pytest.skip("text-forge shared-data scripts are not installed here")
+        assert installed.read_text(encoding="utf-8") == script_source()
 
     def test_heading_is_the_frontmatter_title_carrying_the_slug_id(self, tmp_path):
         config = write_project(tmp_path)
@@ -675,6 +805,33 @@ def test_epub_contains_the_appendix_anchors(tmp_path):
     assert "books/dubas-momenty-schastya.md" not in xhtml
     # external attribution survived
     assert "https://www.livelib.ru/quote/47123888" in xhtml
+    # the appendix carries the book attribution: the name, and the source as a
+    # real clickable link (frontmatter-only note — the body carries neither).
+    # Pandoc collapses a link whose text IS its url into its autolink form
+    # `<url>`, which is the same visible text and the same target, so either
+    # spelling of the link counts and the check is against the raw url.
+    assert "Автор: Алексей Дубас" in xhtml
+    assert (
+        "https://www.livelib.ru/book/1003047920"
+        in xhtml  # the target the reader is sent to
+    )
+    assert (
+        '<a href="https://www.livelib.ru/book/1003047920"'
+        in xhtml  # ... and it really is a link, not bare text
+    )
+    assert "Автор: Петр Вайль, Александр Генис" in xhtml
+    work = "https://www.livelib.ru/work/1000880978-rodnaya-rech"
+    assert f'<a href="{work}"' in xhtml
+    # a /work/ url stayed a /work/ url through both pandoc passes: no edition id
+    # was invented for it
+    assert "livelib.ru/book/1000880978" not in xhtml
+    # and each attribution appears exactly once in the whole book — no duplicate
+    # line from the appendix and the note body both emitting it
+    assert xhtml.count("Автор: Алексей Дубас") == 1
+    assert xhtml.count("Автор: Петр Вайль, Александр Генис") == 1
+    # the site's shelf/rating lines stay out of the EPUB
+    assert "Полка:" not in xhtml
+    assert "Оценка:" not in xhtml
     # and every link into the book resolves to an id that exists in it. Pandoc
     # rewrites a cross-file `#slug` into `chNNN.xhtml#slug`, so anchors are
     # compared as (file, id) pairs. External links are not the book's business —
@@ -738,3 +895,14 @@ def test_cli_combine_writes_the_appendix(tmp_path):
     assert "# Приложение: цитируемая литература" in combined
     assert "## Много счастья без занудства {#dubas-momenty-schastya}" in combined
     assert "### 1 {#vayl-rodnaya-rech-quote_1}" in combined
+    # the combined markdown the EPUB is built from carries the attribution,
+    # from frontmatter only — author and clickable source, once each, and no
+    # shelf/rating line
+    assert "Автор: Алексей Дубас" in combined
+    assert (
+        "Ссылка: [https://www.livelib.ru/book/1003047920]"
+        "(https://www.livelib.ru/book/1003047920)"
+    ) in combined
+    assert combined.count("Автор: Алексей Дубас") == 1
+    assert "Полка:" not in combined
+    assert "Оценка:" not in combined

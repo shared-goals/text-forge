@@ -654,24 +654,24 @@ class TestRenderNote:
 
 
 class TestNoteProperties:
-    """The property block: the short paragraphs under the frontmatter.
+    """A generated note declares its metadata in the frontmatter and only there.
 
-    The byline used to crowd author, source and shelf into ONE line joined by
-    ` — `, which read badly in both Obsidian and mkdocs. The block spells them
-    out instead — `Автор:` / `Ссылка:` — each on its own paragraph, so every
-    property is its own line wherever the page is rendered.
+    The byline (`**автор** — <shelf> — @url`) and the property block (`Автор:` /
+    `Ссылка:` paragraphs) are both RETIRED from the body. The page a reader
+    opens in Obsidian starts at what was written about the book — the review,
+    then the quotes — while the reader-facing attribution is rendered at publish
+    time from the frontmatter by the site plugin and the EPUB appendix
+    (`text_forge/book_attribution.py`, tests/test_book_attribution.py).
 
-    Same provenance rule as the byline had: every line comes from data the note
-    already declares, a line is omitted when its data is absent, and when no
-    line survives the block is not written at all (no empty paragraphs to
-    puzzle over). The frontmatter itself is untouched — this is a RENDERING.
-    «Ссылка» is a markdown link whose text IS the url.
+    So the storage contract is: `author`, `status`, `my_mark`, `livelib_book`
+    in frontmatter; no duplicate of any of them in the body; and the review /
+    quote bytes and every id unchanged. Writing it out twice is what made the
+    old note read as two sources of truth — and they could disagree.
 
-    The shelf line «Полка: <shelf>» is RETIRED from the page (pinned by
-    `test_no_shelf_paragraph_any_status_keeps_status_in_frontmatter`): the
-    frontmatter declares `status:`, the p3 bibliography groups the notes under
-    the same names, and the inventory prints that wording in its own review
-    prefix — see tests/test_wtd_inventory.py.
+    A shelf name («Полка: …») is still not a body line, for the same reason as
+    before: `status:` declares it, the p3 bibliography groups by it, and the
+    inventory prints that wording in its own review prefix — see
+    tests/test_wtd_inventory.py.
     """
 
     URL = "https://www.livelib.ru/book/1000443129"
@@ -688,6 +688,12 @@ class TestNoteProperties:
             [rest.index(x) for x in ("## ", "^quote_") if x in rest], default=len(rest)
         )
         return rest[:cut]
+
+    @staticmethod
+    def frontmatter(md):
+        """The frontmatter block itself, fences included."""
+        assert md.startswith("---\n")
+        return md[: md.index("\n---", 3) + 4]
 
     @staticmethod
     def entry(
@@ -758,14 +764,15 @@ class TestNoteProperties:
                 out.append(l)
         return out
 
-    # ------------------------------------------------------------- full block
+    # ------------------------------------------------- fields live in one place
 
-    def test_full_block_is_two_paragraphs(self):
-        """Author, link — the exact text, in that order, blank between.
+    def test_body_starts_at_the_review_of_a_real_entry(self):
+        """Author and source are DECLARED, not repeated.
 
         Built on a REAL entry (via `group_export`, the same source as the other
-        `render_note` tests): its frontmatter `livelib_book` is the id the note
-        declares, which is the id the «Ссылка» paragraph names.
+        `render_note` tests): its frontmatter carries the name and the page id
+        the export named, and the body opens with the content — no property
+        paragraph in front of it.
         """
         entry = group_export(
             books=[
@@ -778,31 +785,41 @@ class TestNoteProperties:
                 }
             ],
             quotes=[],
-            reviews=[],
+            reviews=[self.review()],
         )[0][0]
         md = render_note(entry)
         lines = md.split("\n")
         close = lines.index("---", 1)
         assert lines[close] == "---"
-        # one blank line after the fence, then the two paragraphs, each on its
-        # own line and separated from the next by a blank line. Cut before any
-        # content below: a quote source line shares the ` — ` shape.
-        tail = "\n".join(lines[close + 1 :])
-        cut = min(
-            [tail.index(x) for x in ("## ", "^quote_") if x in tail], default=len(tail)
-        )
-        assert tail[:cut] == (
-            "\n" "Автор: Анатолий Рыбаков\n" "\n" f"Ссылка: [{self.URL}]({self.URL})\n"
-        )
-        # the frontmatter still carries the same values: the block is rendering
-        assert f'livelib_book: "{self.URL}"' in md
+        # what follows the fence up to the review heading: one blank line, the
+        # review heading alone — no property paragraph in front of it
+        assert lines[close + 1] == ""
+        assert lines[close + 2] == "## Рецензия {#review}"
+        # the frontmatter carries the same facts the renderers will read
+        fm = self.frontmatter(md)
+        assert "author: Анатолий Рыбаков" in fm
+        assert f'livelib_book: "{self.URL}"' in fm
+        assert "status: read" in fm
 
-    def test_block_sits_right_after_frontmatter(self):
-        md = render_note(self.entry())
+    def test_no_property_paragraph_in_the_body_at_all(self):
+        """`Автор:` / `Ссылка:` are a rendering: the file on disk names neither.
+
+        The label check reads the whole file (no frontmatter key spells the
+        Russian words), and the url check reads the body between the fence and
+        the first heading, so a stored `livelib_book:` value cannot trip it.
+        """
+        md = render_note(self.entry(review=self.review(), quotes=[self.quote(101)]))
+        assert "Автор:" not in md
+        assert "Ссылка:" not in md
         lines = md.split("\n")
         close = lines.index("---", 1)
-        assert lines[close + 1] == ""
-        assert lines[close + 2] == "Автор: Анатолий Рыбаков"
+        for line in lines[close + 1 :]:
+            if line.startswith("## "):
+                break
+            assert line == "", line
+        assert "livelib.ru/book/" not in "\n".join(
+            l for l in lines[close + 1 :] if not l.startswith("— ")
+        ).split("### 1")[0]
 
     def test_no_line_is_bold_and_no_label_word_survives(self):
         """The old byline shape is gone: no `**author**`, no `LiveLib` label,
@@ -812,57 +829,43 @@ class TestNoteProperties:
         for forbidden in ("**", "LiveLib", "\u2014", "@"):
             assert forbidden not in body, forbidden
 
-    def test_link_text_is_the_url_itself(self):
-        """Visible and clickable: the text IS the url, not a friendly label."""
+    def test_frontmatter_carries_every_field_a_renderer_needs(self):
+        """The frontmatter is the single source: title, author, status, mark,
+        the book page — and nothing else invented."""
         md = render_note(self.entry())
-        link = next(l for l in md.split("\n") if l.startswith("Ссылка: "))
-        text = link[len("Ссылка: ") :]
-        assert text == f"[{self.URL}]({self.URL})"
-        # and what the reader sees is exactly the target
-        m = re.fullmatch(r"\[(https?://\S+)\]\((\S+)\)", text)
-        assert m, text
-        assert m.group(1) == m.group(2) == self.URL
-
-    def test_frontmatter_still_carries_the_same_fields(self):
-        """The block adds nothing to the frontmatter — rendering only."""
-        md = render_note(self.entry())
-        fm = md.split("---")[1]
+        fm = self.frontmatter(md)
         assert 'title: "Тяжёлый песок"' in fm
         assert "author: Анатолий Рыбаков" in fm
         assert "status: read" in fm
         assert f'livelib_book: "{self.URL}"' in fm
-        # no byline remnant got written into the frontmatter (`livelib` as a
-        # bare key, a visible label, a stray scalar): only the key lines the
-        # renderer has always written are there, in order
+        # only the key lines the generator has always written are there, in order
         keys = [m.group(1) for m in re.finditer(r"^([a-z_]+):", fm, re.MULTILINE)]
         assert keys == ["title", "author", "tags", "status", "livelib_book"]
-        # the block's labels stay out of the frontmatter: it carries raw fields,
-        # the Russian property names are a rendering only
-        for label in ("Автор:", "Ссылка:"):
+        # the rendering labels stay out of storage: the frontmatter keeps raw
+        # field names, the Russian property words belong to the renderers
+        for label in ("Автор:", "Ссылка:", "Полка:", "Оценка:"):
             assert label not in fm
-        # the body carries no leftover source line: the block occupies it whole,
-        # and the only livelib url in it is the one the «Ссылка» paragraph links
-        body = self._body(md)
-        lines = [l for l in body.split("\n") if l.strip()]
-        assert lines == self.props(md)
-        assert "LiveLib" not in body
-        # the url shows twice only because ONE line carries it twice — the text
-        # and the target of the same markdown link
-        link = self.props(md)[-1]
-        assert link == f"Ссылка: [{self.URL}]({self.URL})"
-        assert body.count(self.URL) == 2
+        # and the body is empty for an entry with no review and no quotes
+        assert self.props(md) == []
+
+    def test_rating_is_stored_but_never_printed_by_the_generator(self):
+        """`my_mark:` reaches storage, and the page carries no `Оценка:` line."""
+        entry = self.entry()
+        entry["book"]["my_mark"] = 8
+        md = render_note(entry)
+        assert "my_mark: 8" in self.frontmatter(md)
+        assert "Оценка:" not in md
+        assert "Оценка:" not in self._body(md)
 
     # -------------------------------------------------- the shelf line is gone
 
     def test_no_shelf_paragraph_any_status_keeps_status_in_frontmatter(self):
         """The shelf is frontmatter only: no `Полка:` paragraph on the page.
 
-        The block lost ONE line, the shelf — `status:` already declares it and
-        the p3 bibliography groups the notes by it, so the paragraph restated
-        what the page carries. No status puts a shelf line back: neither the four
-        the p3 generator names, nor a hand-written one, nor none/empty. And the
-        status itself still reaches the frontmatter verbatim, including a status
-        no shelf names — that part of the contract did not move.
+        No status puts a shelf line back: neither the four the p3 generator
+        names, nor a hand-written one, nor none/empty. And the status itself
+        still reaches the frontmatter verbatim, including a status no shelf
+        names — that part of the contract did not move.
         """
         from text_forge.wtd_books_p3 import STATUS_SECTIONS
 
@@ -871,94 +874,113 @@ class TestNoteProperties:
             md = render_note(self.entry(status=status))
             assert "Полка" not in md, status
             assert f"status: {status or 'none'}" in md, status
-        assert self.props(md) == [
-            "Автор: Анатолий Рыбаков",
-            f"Ссылка: [{self.URL}]({self.URL})",
-        ]
 
-    # ------------------------------------------------------------- line omission
+    # ------------------------------------------------- what is stored when empty
 
-    def test_invalid_author_drops_the_author_line_only(self):
-        """A rating in the author field is no name — the block must not lie."""
+    def test_invalid_author_is_stored_as_an_absent_field(self):
+        """A rating in the author field is no name — so no name is stored.
+
+        The generator quotes every author it does write, so the plain `author:`
+        prefix is a reliable "no author key" check.
+        """
         md = render_note(self.entry(author="4,6"))
-        assert self.props(md) == [f"Ссылка: [{self.URL}]({self.URL})"]
+        assert "author:" not in self.frontmatter(md)
+        assert "Автор:" not in md
+        # the source, which is independent, is still declared
+        assert f'livelib_book: "{self.URL}"' in self.frontmatter(md)
 
-    def test_initials_only_author_drops_the_author_line(self):
+    def test_initials_only_author_is_no_name(self):
         md = render_note(self.entry(author="А. Ф."))
-        assert not any(l.startswith("Автор:") for l in self.props(md))
+        assert "author:" not in self.frontmatter(md)
 
-    def test_no_numeric_id_drops_the_link_line_only(self):
-        """A url with no numeric id has no page to point at: the author line
-        stays and no dangling one is padded in."""
+    def test_no_numeric_id_declares_no_page(self):
+        """A url with no numeric id has no page to point at: the key is left
+        out instead of carrying the id-less value or an invented page. The
+        author field is independent and stays."""
         entry = self.entry()
         entry["book"]["book_url"] = "no-id-here"
         md = render_note(entry)
-        assert self.props(md) == ["Автор: Анатолий Рыбаков"]
-        assert not any("livelib.ru" in l for l in self.props(md))
+        assert "livelib_book:" not in self.frontmatter(md)
+        assert "livelib.ru" not in self.frontmatter(md)
+        assert "no-id-here" not in md
+        assert "author: Анатолий Рыбаков" in self.frontmatter(md)
 
-    def test_all_lines_absent_writes_no_block(self):
-        """No author, no id: the page opens with its content.
+    def test_nothing_usable_writes_no_fields_and_no_body(self):
+        """No name, no id: the note is its title, tags and a status.
 
-        A rating is no name and a url with no id is no page — nothing survives,
-        so nothing is printed and no blank paragraph is left behind the
-        frontmatter.
+        Nothing survives to store and nothing is printed, and no blank
+        paragraph is left behind the frontmatter.
         """
         entry = self.entry(author="4,6", book="no-id-here")
         md = render_note(entry)
-        lines = md.rstrip("\n").split("\n")
-        close = lines.index("---", 1)
-        assert lines[close] == "---"
+        assert md.endswith("---\n")            # the fence closes the file
         assert self.props(md) == []
-        for label in ("Автор:", "Ссылка:"):
-            assert label not in self._body(md)
-        # the frontmatter fence is not glued to prose, and no run of blank
-        # lines was inserted where the block would have been
-        if len(lines) > close + 1:
-            assert lines[close + 1] == ""
-            assert lines[close + 2].startswith(">") or lines[close + 2].startswith(
-                "## "
-            )
+        for label in ("Автор:", "Ссылка:", "Полка:"):
+            assert label not in md
+        # nothing was invented below the fence, and no run of blank lines is
+        # left where the block used to be
         assert "\n\n\n" not in md
 
-    def test_author_value_is_the_note_value_verbatim(self):
-        """The block prints what the note DECLARES: no name-order repair here."""
+    def test_author_value_is_stored_verbatim(self):
+        """Storage prints what the export DECLARES: no name-order repair here."""
         md = render_note(self.entry(author="Чехов Антон"))
-        assert "Автор: Чехов Антон" in self.props(md)
+        assert "author: Чехов Антон" in self.frontmatter(md)
 
     # ------------------------------------------------------------------- order
 
-    def test_order_block_review_quotes(self):
+    def test_order_review_quotes(self):
         md = render_note(self.entry(review=self.review(), quotes=[self.quote(101)]))
         lines = [l for l in md.split("\n") if l.strip()]
-        i_block = lines.index("Автор: Анатолий Рыбаков")
         i_review = lines.index("## Рецензия {#review}")
         i_quotes = lines.index("## Цитаты")
-        assert i_block < i_review < i_quotes
+        assert i_review < i_quotes
 
-    def test_order_block_quotes_without_review(self):
+    def test_order_quotes_without_review(self):
         md = render_note(self.entry(quotes=[self.quote(101)]))
-        lines = [l for l in md.split("\n") if l.strip()]
-        # the block's last line (the source link) still precedes the quotes
-        assert lines.index("## Цитаты") > lines.index(self.props(md)[-1])
+        # the frontmatter is all that precedes the quotes heading: no property
+        # paragraph sits between the fence and the content
+        head, _, _ = md.partition("## Цитаты")
+        assert head.endswith("---\n\n")
+        assert "Автор:" not in head
+        assert "Ссылка:" not in head
         assert "## Рецензия" not in md
 
     def test_page_order_survives_two_renders(self):
-        """Byte stability: the block is deterministic, not dict-order luck."""
+        """Byte stability: the note is deterministic, not dict-order luck."""
         entry = self.entry(review=self.review(), quotes=[self.quote(101)])
         assert render_note(entry) == render_note(entry)
 
+    def test_review_and_quote_bytes_are_untouched(self):
+        """The content the reader came for: same text, same ids, same anchors.
 
-def test_removed_byline_symbols_are_gone():
-    """Tombstone: the byline and its label map are DELETED, not left dormant.
+        Dropping the property block must not shift anything: the review keeps
+        its `{#review}` attribute and its text, each quote keeps its `### N
+        ^quote_N` header, its blockquote body and its LiveLib source line.
+        """
+        entry = self.entry(review=self.review(), quotes=[self.quote(101)])
+        md = render_note(entry)
+        assert "## Рецензия {#review}\n\nОтличный роман.\n" in md
+        assert "### 1 ^quote_1\n\n> Текст цитаты\n" in md
+        assert "— [LiveLib](https://www.livelib.ru/quote/101)" in md
+        # the ids a chapter links to are there, unchanged
+        assert "^quote_1" in md
+        # nothing but the frontmatter key carries the book url before the review
+        review_at = md.index("## Рецензия")
+        assert md[md.index("---\n", 3) + 4 : review_at].strip() == ""
 
-    A leftover `_byline`/`STATUS_LABELS` would let an old call site keep
-    rendering the one-line shape while the tests only looked at the block.
-    Checked on the module object, so a stray definition cannot hide in a
-    function body.
+
+def test_removed_property_block_symbols_are_gone():
+    """Tombstone: the byline, its label map and the property block are DELETED,
+    not left dormant.
+
+    A leftover `_byline`/`STATUS_LABELS`/`_property_block` would let an old call
+    site keep rendering a body block while the tests only looked at the
+    frontmatter. Checked on the module object, so a stray definition cannot hide
+    in a function body.
     """
     import text_forge.wtd_books as wb
 
-    for name in ("_byline", "STATUS_LABELS"):
+    for name in ("_byline", "STATUS_LABELS", "_property_block"):
         assert not hasattr(wb, name), f"removed symbol survived: wtd_books.{name}"
 
 

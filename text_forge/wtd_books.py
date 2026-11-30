@@ -13,6 +13,7 @@ import re
 
 import yaml
 
+from .book_attribution import _surname
 from .livelib import LivelibClient
 
 TRANSLIT = {
@@ -53,22 +54,6 @@ def make_slug(title: str, author: str) -> str:
     """First author's surname + first meaningful part of title (author omitted if none)."""
     first_author = author.split(",")[0] if author else author
     return _slug_word(f"{_surname(first_author)} {_main_title(title)}".strip())
-
-
-def _surname(author: str) -> str:
-    """Last token that is neither an initial ('А.', 'А.Ф.') nor a digit ('5 Юрьев').
-
-    Returns '' when no valid surname exists (digits-only author) — the slug then
-    comes from the title alone.
-    """
-    for token in reversed(author.split()):
-        if any(ch.isdigit() for ch in token):
-            continue
-        clean = token.strip(".")
-        if len(clean) <= 1 or "." in token:
-            continue
-        return token
-    return ""
 
 
 # a livelib URL of any kind, in either www shape — the url ends at `)`, a quote
@@ -700,26 +685,8 @@ def _author_valid(author: str) -> bool:
     return bool(_surname(author))
 
 
-def _property_block(book: dict, book_page: str) -> list[str]:
-    """Render the author and source link when present."""
-    lines: list[str] = []
-    author = (book.get("author") or "").strip()
-    if _author_valid(author):
-        lines.append(f"Автор: {author}")
-    if book_page:
-        url = f"https://www.livelib.ru/book/{book_page}"
-        lines.append(f"Ссылка: [{url}]({url})")
-    return lines
-
-
 def render_note(entry: dict) -> str:
     book = entry["book"]
-    slug_url = book["book_url"]
-    # the page the frontmatter will declare this note's own: the id the url
-    # carries (the decorative slug tail is stripped, so it cannot leak into the
-    # byline either). '' when the url names no numeric id at all.
-    book_page = _book_id(slug_url)
-    book_page = book_page if book_page.isdigit() else ""
     fm = [
         "---",
         # always double-quoted: bare scalars with ':' break Obsidian Bases YAML
@@ -744,7 +711,11 @@ def render_note(entry: dict) -> str:
     if book.get("important"):
         fm.append("important: true")
         fm.append(f'weight: {book["weight"]}')
-    fm.append(f'livelib_book: "https://www.livelib.ru/book/{_book_id(slug_url)}"')
+    # declare the note's own page only when the export url carries one: an
+    # id-less value would manufacture a link to nothing
+    book_page = _book_id(book["book_url"])
+    if book_page.isdigit():
+        fm.append(f'livelib_book: "https://www.livelib.ru/book/{book_page}"')
     extra = entry["book"].get("_extra_urls") or []
     if extra:
         fm.append("livelib_editions:")
@@ -754,15 +725,13 @@ def render_note(entry: dict) -> str:
         rid = _review_id(entry["review"]["url"])
         if rid:
             fm.append(f'livelib_review: "https://www.livelib.ru/review/{rid}"')
+    # the note declares its metadata here and nowhere else: the page a reader
+    # opens starts at what was written about the book. `Автор:` / `Ссылка:`
+    # paragraphs used to sit below the fence and restate it — two places for the
+    # same fact, which two builds could disagree about. The renderers own that
+    # text now (`text_forge/book_attribution.py`, used by the MkDocs plugin and
+    # the EPUB appendix), so the generator writes fields, not prose.
     body = ["\n".join(fm), "---", ""]
-
-    # the property block: the lines naming what the note says but cannot show —
-    # the author and the source page. A line is omitted when its data is
-    # absent, and when nothing is left the block is not written: an empty block
-    # would be noise on a page that has nothing to say.
-    props = _property_block(book, book_page)
-    if props:
-        body += ["\n\n".join(props), ""]
 
     if entry["review"]:
         # the review's own title is the heading (it says what the section

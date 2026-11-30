@@ -72,6 +72,17 @@ from typing import Any
 import yaml
 from mkdocs_common import flatten_nav_files, load_yaml_config, remove_frontmatter
 
+# Support running the checkout script as well as the installed copy (the
+# shared-data tree under `sys.prefix/share/text-forge/scripts/` has no package
+# beside it) — the same convention `scripts/wtd-inventory.py` uses, so
+# `text_forge` resolves from the repo root in the checkout and from the
+# installed/editable install otherwise.
+REPO = Path(__file__).resolve().parents[1]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from text_forge.book_attribution import render_book_attribution
+
 # --------------------------------------------------------------------------- #
 # Book citations -> EPUB appendix                                             #
 # --------------------------------------------------------------------------- #
@@ -248,9 +259,13 @@ def assert_resolvable_book_links(content: str) -> None:
         )
 
 
-def book_heading_title(content: str) -> str:
-    """The book's title: frontmatter `title`, else its first heading."""
-    title = extract_frontmatter(content).get("title")
+def book_heading_title(frontmatter: dict[str, Any], content: str) -> str:
+    """The book's title: frontmatter `title`, else its first heading.
+
+    The caller parses the frontmatter ONCE and hands the mapping here, so the
+    title and the attribution read the same parse of the same file.
+    """
+    title = frontmatter.get("title")
     if isinstance(title, str) and title.strip():
         return title.strip()
     return extract_first_heading(content)
@@ -347,21 +362,39 @@ def _shift_one_levels(chunk: str, slug: str, anchors: dict[str, str]) -> list[st
 def render_book_appendix_section(content: str, slug: str) -> str:
     """One cited book as an appendix section (pandoc-native markdown).
 
-    Frontmatter is stripped, the note becomes a `## <title> {#<slug>}` section and
-    its own headings shift one level down, so a book reads as:
+    Frontmatter is stripped, the note becomes a `## <title> {#<slug>}` section,
+    the attribution the frontmatter declares goes right under that heading, and
+    the note's own headings shift one level down, so a book reads as:
 
         ## <title> {#<slug>}
+        Автор: <author>
+        Ссылка: [<url>](<url>)
         ### <review title>          (was `## ... {#review}`)
         ### Цитаты
         #### 1 {#<slug>-quote_1}
 
+    The attribution comes from `text_forge.book_attribution.render_book_attribution`
+    — the same function the MkDocs plugin uses — so the site and the EPUB cannot
+    attribute one book two different ways. A line is absent when its field is,
+    and nothing else about the section changes. The shelf and the mark are NOT
+    emitted: the EPUB reader gets the name and the source, nothing more.
+
     A quote whose block id rode a blockquote instead of a heading is NOT
     supported: `build_books_appendix` refuses such a note before calling this.
     """
-    title = book_heading_title(content) or slug
+    frontmatter = extract_frontmatter(content)
+    title = book_heading_title(frontmatter, content) or slug
     body = remove_frontmatter(content).lstrip("\n")
     anchors = _quote_anchor_map(body, slug)
     lines = [f"## {title} {{#{slug}}}", ""]
+    # the attribution is one paragraph per field, so the lines are joined with a
+    # blank line — and only the non-empty ones, so a missing field pads neither
+    # a paragraph nor the spacer in
+    attribution = "\n\n".join(
+        line for line in render_book_attribution(frontmatter) if line
+    )
+    if attribution:
+        lines += [attribution, ""]
     lines += _shift_one_levels(body, slug, anchors)
     return "\n".join(lines).rstrip("\n") + "\n"
 

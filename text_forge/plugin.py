@@ -14,6 +14,7 @@ from mkdocs.config import config_options
 from mkdocs.config.defaults import MkDocsConfig
 from mkdocs.plugins import BasePlugin
 
+from text_forge.book_attribution import render_book_attribution
 from text_forge.video import render_markers, unrendered_markers
 from text_forge.wtd_books_p3 import SHELF_NAMES
 
@@ -219,15 +220,16 @@ class TextForgePlugin(BasePlugin):
                 )
         if _is_book_page(page):
             meta = getattr(page, "meta", {})
+            author, link = render_book_attribution(meta)
             shelf = SHELF_NAMES.get(str(meta.get("status", "")).strip().lower())
             mark = meta.get("my_mark")
-            properties = []
-            if shelf:
-                properties.append(f"Полка: {shelf}")
-            if type(mark) is int and 1 <= mark <= 10:
-                properties.append(f"Оценка: {mark}/10")
-            if properties:
-                markdown = "\n\n".join([*properties, markdown])
+            properties = (
+                author,
+                f"Полка: {shelf}" if shelf else "",
+                f"Оценка: {mark}/10" if type(mark) is int and 1 <= mark <= 10 else "",
+                link,
+            )
+            markdown = "\n\n".join([*(line for line in properties if line), markdown])
         return markdown
 
     def on_env(self, env, config, files):
