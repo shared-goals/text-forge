@@ -463,8 +463,12 @@ def _line_homoglyphs(row: AddedLine) -> list[Issue]:
     prose = LINK_TARGET_RE.sub("]", row.text)
     for token in prose.split():
         core = WORD_TRIM_RE.sub("", token)
-        if _is_homoglyph(token, core):
-            found.append(Issue(row.file, row.line, KIND_HOMOGLYPH, core))
+        # Judge each hyphen part on its own: `HR-процессы`, `IT-специалист` are
+        # compounds of two pure scripts — the seam is the hyphen, not a typo.
+        # A look-alike hides inside one part, so that is what gets reported.
+        for part in core.split("-"):
+            if _is_homoglyph(token, part):
+                found.append(Issue(row.file, row.line, KIND_HOMOGLYPH, part))
     return found
 
 

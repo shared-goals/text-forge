@@ -395,3 +395,26 @@ class TestTypography:
     def test_link_target_alone_is_not_a_prose_token(self):
         got = self._issue_map(["Ссылка [книга](books/x.md#quote_3) внутри фразы."])
         assert got == {}
+
+
+class TestHyphenCompounds:
+    """Latin abbreviation + hyphen + cyrillic is how the language works.
+
+    `IT-специалист`, `HR-процессы`, `SEO-шный` are not homoglyphs: the parts are
+    each pure in their own script, and the hyphen is the seam. A look-alike
+    letter hides *inside* one part — that is what the scanner is for.
+    """
+
+    def test_latin_abbreviation_with_hyphen_is_not_a_homoglyph(self):
+        got = typography_issues([AddedLine("f.md", 1, "Автоматизация HR-процессов компании.", "x")])
+        assert [i.kind for i in got if i.kind == "homoglyph"] == []
+
+    def test_cyrillic_dash_cyrillic_is_still_fine(self):
+        got = typography_issues([AddedLine("f.md", 1, "Кто-то решил что-то сделать.", "x")])
+        assert got == []
+
+    def test_homoglyph_inside_one_hyphen_part_is_still_caught(self):
+        got = typography_issues([AddedLine("f.md", 1, "IT-процecсы компании.", "x")])
+        assert [(i.kind, i.fragment) for i in got if i.kind == "homoglyph"] == [
+            ("homoglyph", "процecсы")
+        ]
