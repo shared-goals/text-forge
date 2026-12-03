@@ -80,7 +80,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--only",
         default=None,
         metavar="FILE",
-        help="proofread this one file whole (no diff); excludes --since",
+        help="proofread one file whole (no diff); path inside --root, or an absolute path",
     )
     parser.add_argument(
         "--scope",

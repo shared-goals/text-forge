@@ -1,0 +1,5 @@
+# grammar job (emulated build)
+
+Stand-in for what `scripts/job.py --prompt grammar --out build/grammar-job.md`
+leaves behind. Used by tests/test_grammar_run.py when a test needs a job to exist
+without depending on prompt rendering.

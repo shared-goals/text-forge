@@ -309,77 +309,190 @@ def run(
     subprocess.run(cmd, cwd=cwd, check=True, stdout=stdout, env=env)
 
 
+def build_arg_parser() -> argparse.ArgumentParser:
+    """Build the wrapper's CLI.
+
+    Scope flags are ordinary options -- no mutually exclusive groups: the grammar
+    needs a flag that is both combinable (--chapter) and dependent (--section),
+    and argparse has no rule for that. The shape is
+    enforced by parse_scope(), which is also what --scope prints.
+    """
+    parser = argparse.ArgumentParser(
+        description="WTD inventory -> Hindsight wrapper using text-forge scripts",
+        epilog=SCOPE_GRAMMAR,
+    )
+    parser.add_argument("--text-forge", type=pathlib.Path, default=DEFAULT_TEXT_FORGE)
+    parser.add_argument("--root", type=pathlib.Path, required=True,
+                      help="WTD repository root containing mkdocs.yml")
+    parser.add_argument("--api-url", default=DEFAULT_API_URL)
+    parser.add_argument("--bank", default=DEFAULT_BANK)
+    parser.add_argument("--strategy", default=DEFAULT_STRATEGY)
+    parser.add_argument("--chapter", help="Scope: one chapter slug, e.g. p2-200-text")
+    parser.add_argument("--section",
+                      help="Scope: narrow --chapter to one section_uid or anchor")
+    parser.add_argument("--commit", help="Scope: one commit (parent..commit)")
+    parser.add_argument("--since", help="Scope: from this ref (inclusive) through HEAD")
+    parser.add_argument("--after", help="Scope: after this ref (exclusive) through HEAD")
+    parser.add_argument("--all", action="store_true",
+                      help="Scope: whole corpus (rare full reingest)")
+    parser.add_argument("--scope", action="store_true",
+                      help="Print the scope grammar and exit")
+    parser.add_argument("--plan-only", action="store_true",
+                      help="Only print computed section/chapter plan")
+    parser.add_argument("--limit", type=int, default=None,
+                      help="Chunk limit (default: all)")
+    parser.add_argument("--summary", action="store_true",
+                      help="Print inventory summary before ingest")
+    parser.add_argument("--no-drafts", action="store_true",
+                      help="Exclude draft chapters from inventory")
+    parser.add_argument("--yes", action="store_true",
+                      help="Actually ingest memories (default is preview)")
+    parser.add_argument("--batch-size", type=int, default=25,
+                      help="Items per retain request")
+    parser.add_argument("--update-mode", choices=["replace", "append"], default="replace",
+                      help="Document update policy")
+    parser.add_argument("--delta", action="store_true",
+                      help="Alias for --update-mode append")
+    return parser
+
+
+#: ---------------------------------------------------------------------------
+#: Scope
+#:
+#: One scope per invocation, and one scope is exactly one of:
+#:
+#:     --all                                whole corpus
+#:     --chapter SLUG                     one chapter
+#:     --chapter SLUG --section UID      that chapter, narrowed to one section
+#:     --commit SHA | --since REF | --after REF
+#:                                          one commit range, from a ref you name
+#:     (nothing)                          changed since the last ingested commit
+#:
+#: argparse cannot state this grammar. A mutually exclusive group only says "these
+#: must not appear together"; but --chapter with --section must appear *together*
+#: while --section alone must not. One flag cannot be both a group member and
+#: dependent on another member, and emulating that with group internals
+#: (g._group_actions.append) nests groups inside each other, after which
+#: argparse's conflict check refuses the legal call -- refusing correct work is
+#: worse than accepting incorrect work. So the shape is checked by hand, in
+#: parse_scope(), one pass over SCOPE_LINES, printed for anyone who forgot it.
+#: ---------------------------------------------------------------------------
+
+
+class ScopeError(Exception):
+    """A scope combination that names nothing coherent. Carries the exit code."""
+
+    def __init__(self, message: str, exit_code: int = 1) -> None:
+        super().__init__(message)
+        self.exit_code = exit_code
+
+
+SCOPE_GRAMMAR = (
+    "scope: exactly one of\n"
+    "  --scope                            print this list and exit\n"
+    "  --all                              whole corpus (nothing else with it)\n"
+    "  --chapter SLUG                     one chapter\n"
+    "  --chapter SLUG --section UID       that chapter, narrowed to one section\n"
+    "  --commit SHA                       one commit (its parent..the commit)\n"
+    "  --since REF                        from REF through HEAD, REF included\n"
+    "  --after REF                        from REF through HEAD, REF excluded\n"
+    "  (no scope flag)                    changed since the last ingested commit\n"
+)
+
+#: (scope name, the flag that opens it). The three range flags stay three lines:
+#: they differ in where the range starts (inclusive ref / exclusive ref / a
+#: commit's own parent), and main() passes that name on to the diff.
+SCOPE_LINES: tuple[tuple[str, str], ...] = (
+    ("all", "all"),
+    ("chapter", "chapter"),
+    ("commit", "commit"),
+    ("since", "since"),
+    ("after", "after"),
+)
+
+
+def _is_set(args: argparse.Namespace, dest: str) -> bool:
+    """Whether a scope flag was given.
+
+    `False` and `None` both mean "not given", which is what lets one predicate
+    serve boolean scope flags (--all) and value-taking ones (--chapter, --after).
+    """
+    value = getattr(args, dest, None)
+    return value is not None and value is not False
+
+
+def parse_scope(args: argparse.Namespace) -> tuple[str, str | None]:
+    """Read the scope out of parsed args, or raise ScopeError.
+
+    Checked after parsing, not by parser rules (see the Scope block above): the whole
+    grammar in one readable pass, next to the flags it governs.
+
+    One scope line is lit by its opening flag; --chapter may additionally carry
+    --section, which narrows the chapter and is not a scope of its own. Any other
+    combination is refused, with the grammar printed beside the refusal so the fix
+    is readable in the terminal.
+    """
+    # (does this scope line light up, value to report). Table entries, so a scope
+    # added later is one row here plus its flag in SCOPE_LINES.
+    lines = []
+    for name, dest in SCOPE_LINES:
+        value = getattr(args, dest, None)
+        if name == "all":
+            lit = bool(value)
+        else:
+            lit = value is not None
+        lines.append((name, lit, value))
+
+    lit = [(name, value) for name, lit, value in lines if lit]
+    section = getattr(args, "section", None)
+
+    if section is not None:
+        # --section is legal with exactly one scope, --chapter, and it narrows it.
+        # Checked first: with a chapter beside it the pair is one scope, which a
+        # count alone would misread as two; with nothing beside it, silently
+        # dropping the flag would ingest a whole chapter behind a flag that reads
+        # like it picked one section of one.
+        if lit and lit[0][0] == "chapter":
+            pass  # the legal pair: chapter scope, narrowed by --section
+        elif not lit:
+            raise ScopeError("scope: --section needs --chapter\n" + SCOPE_GRAMMAR)
+        else:
+            raise ScopeError(_scope_message([name for name, _ in lit], True))
+    if len(lit) > 1:
+        raise ScopeError(_scope_message([name for name, _ in lit], False))
+    if not lit:
+        return ("default", None)
+    name, value = lit[0]
+    return (name, None if name == "all" else str(value))
+
+
+def _scope_message(names: list[str], section: bool) -> str:
+    """A refusal that names the given flags, so no one has to guess which to drop."""
+    offenders = ", ".join(f"--{name}" for name in names)
+    if section:
+        offenders += " (and --section, which narrows --chapter only)"
+    return f"scope: {offenders} are more than one scope\n" + SCOPE_GRAMMAR
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(line_buffering=True, write_through=True)
 
-    parser = argparse.ArgumentParser(
-        description="WTD inventory -> Hindsight wrapper using text-forge scripts"
-    )
-    parser.add_argument("--text-forge", type=pathlib.Path, default=DEFAULT_TEXT_FORGE)
-    parser.add_argument(
-        "--root",
-        type=pathlib.Path,
-        required=True,
-        help="WTD repository root containing mkdocs.yml",
-    )
-    parser.add_argument("--api-url", default=DEFAULT_API_URL)
-    parser.add_argument("--bank", default=DEFAULT_BANK)
-    parser.add_argument("--strategy", default=DEFAULT_STRATEGY)
-    parser.add_argument("--chapter", help="Process one chapter slug, e.g. p2-200-text")
-    parser.add_argument(
-        "--section",
-        help="Process one section_uid or anchor, e.g. digital_format_freedom",
-    )
-    parser.add_argument(
-        "--commit",
-        help="Ingest only sections changed by this single commit (parent..commit)",
-    )
-    parser.add_argument(
-        "--since",
-        help="Ingest sections changed from this ref (inclusive) through HEAD",
-    )
-    parser.add_argument(
-        "--after",
-        help="Ingest sections changed after this ref (exclusive) through HEAD",
-    )
-    parser.add_argument(
-        "--plan-only",
-        action="store_true",
-        help="Only print computed section/chapter plan",
-    )
-    parser.add_argument(
-        "--limit", type=int, default=None, help="Chunk limit (default: all)"
-    )
-    parser.add_argument(
-        "--summary", action="store_true", help="Print inventory summary before ingest"
-    )
-    parser.add_argument(
-        "--no-drafts", action="store_true", help="Exclude draft chapters from inventory"
-    )
-    parser.add_argument(
-        "--yes",
-        action="store_true",
-        help="Actually ingest memories (default is preview)",
-    )
-    parser.add_argument(
-        "--batch-size", type=int, default=25, help="Items per retain request"
-    )
-    parser.add_argument(
-        "--update-mode",
-        choices=["replace", "append"],
-        default="replace",
-        help="Document update policy",
-    )
-    parser.add_argument(
-        "--delta", action="store_true", help="Alias for --update-mode append"
-    )
-    parser.add_argument(
-        "--all",
-        action="store_true",
-        help="Process the whole corpus (rare full reingest)",
-    )
+    parser = build_arg_parser()
     args = parser.parse_args()
+    if args.scope:
+        print(SCOPE_GRAMMAR)
+        return 0
+
+    # The grammar is checked before any client is built or any file is read: an
+    # ambiguous scope is a mistake in the command, and discovering it after
+    # connecting to Hindsight would make a caller-side error look like a server
+    # problem.
+    try:
+        scope, _scope_value = parse_scope(args)
+    except ScopeError as exc:
+        print(str(exc), file=sys.stderr)
+        return exc.exit_code
 
     ensure_no_proxy()
 
@@ -402,28 +515,11 @@ def main() -> int:
     last_doc, last_err = last_ingest_document(args.api_url, args.bank)
     print_last_ingest(last_doc, last_err)
 
-    if args.section and not args.chapter:
-        print("ERROR: --section requires --chapter", file=sys.stderr)
-        return 1
-
-    commit_scopes = [
-        name
-        for name, value in (
-            ("--commit", args.commit),
-            ("--since", args.since),
-            ("--after", args.after),
-        )
-        if value
-    ]
-    if len(commit_scopes) > 1:
-        print(
-            f"ERROR: use only one of {', '.join(commit_scopes)}",
-            file=sys.stderr,
-        )
-        return 1
-
+    # Scope shape was established by parse_scope() above, before any I/O. The
+    # default scope still needs the API: HEAD~1..HEAD is only meaningful once the
+    # last ingested commit is known, which is the one fact the caller cannot name.
     auto_scope = False
-    if not (args.chapter or commit_scopes or args.all):
+    if scope == "default":
         # Default scope: everything after the last ingested commit.
         if last_err is not None:
             print(
@@ -439,6 +535,7 @@ def main() -> int:
             )
             return 1
         args.after = str(last_commit)
+        scope, _value = "after", str(last_commit)
         auto_scope = True
         print(f"Default scope: --after {args.after} (last ingested commit)")
 

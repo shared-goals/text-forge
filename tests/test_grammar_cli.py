@@ -36,7 +36,8 @@ options:
   --root ROOT        repository root (default: cwd)
   --since REF        diff base, inclusive of that commit's own changes;
                      omitted means the working tree vs HEAD
-  --only FILE        proofread this one file whole (no diff); excludes --since
+  --only FILE        proofread one file whole (no diff); path inside --root, or an
+                     absolute path
   --scope {wtd,all}  wtd (default): text/p*.md + text/index.md; all:
                      text/**/*.md
   --json JSON_PATH   where to write JSON (default: <root>/build/grammar-
