@@ -417,8 +417,7 @@ Useful commands:
 
 ```bash
 make format      # Run Ruff check --fix and Ruff format
-make test        # Run i18n check and tests with pytest
-make check-i18n  # Validate translation keys
+make test        # Full pytest suite (includes the editor i18n consistency test)
 make release     # Interactive release: bump version, tag, push
 ```
 

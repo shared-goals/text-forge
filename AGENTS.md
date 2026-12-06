@@ -3,13 +3,14 @@
 This repository is tooling: a MkDocs plugin + build scripts + a composite GitHub Action
 for building “text projects” (Markdown chapters -> MkDocs site + EPUB).
 
-There is also a sample content repo in `whattodo/` (used as a fixture/demo).
+The reference content repo is `whattodo` (github.com/bongiozzo/whattodo) — a separate repo,
+used as a sibling peer directory for pipeline development, not a fixture inside this repo.
 
 ## Stack
 
 - Language / runtime: Python >= 3.11 (`pyproject.toml`)
 - Package manager: `uv` (see `uv.lock`); `pandoc` required for EPUB generation
-- Run / check / lint: `make test` (i18n check + unit suite), `make format` (ruff), `cd whattodo && make serve|epub|all` (pipeline preview)
+- Run / check / lint: `make test` (full pytest suite), `make format` (ruff); pipeline preview lives in the content repo (`whattodo` is the reference): `make serve|epub|all`
 - Owner: Shag; public repo of the shared-goals org
 - Access limits: none beyond normal file ownership; no live service (static build tooling)
 - Justified deviations: none — details for each Stack line live in the sections below (Key Paths, Tooling / Environment, Build commands)
@@ -23,7 +24,7 @@ There is also a sample content repo in `whattodo/` (used as a fixture/demo).
 - `scripts/mkdocs-combine.py`: Stage 1 combiner (mkdocs.yml nav-driven)
 - `scripts/pymdown-pandoc.lua`: Stage 2 Pandoc Lua filter (PyMdown blocks -> Pandoc-friendly)
 - `scripts/process-epub-meta.py`: Metadata placeholder processor for `epub/book_meta.yml`
-- `scripts/tests.py`: pytest tests using fixtures in `scripts/fixtures/`
+- `tests/`: pytest suite; fixtures in `tests/fixtures/` (`tests/test_i18n.py` pins the editor translations against `mkdocs/overrides/`)
 - `mkdocs/overrides/`: Material theme overrides + editor UI
 - `mkdocs/hooks/nobr_emoticons.py`: MkDocs hook wrapping ASCII emoticons in `md-nobr`
 - `action.yml`: composite GitHub Action (runs pipeline inside GitHub Actions)
@@ -52,38 +53,41 @@ Note: some environments don’t have `python` on PATH. Prefer `uv run python` / 
 
 If `ruff` isn’t available, add it to the project dev deps and rerun `make install`.
 
-### i18n Check
+### i18n consistency
 
-- `make check-i18n`
-  - Validates `mkdocs/overrides/assets/js/translations.json` against HTML/JS usage.
-  - Script: `.github/skills/check-i18n/scripts/check_i18n.py`.
+- Part of the test suite, not a make target: `tests/test_i18n.py`
+  - Validates `mkdocs/overrides/assets/js/translations.json` against HTML/JS usage
+    (`data-i18n*` attributes and `t('key')` calls under `mkdocs/overrides/`).
+  - Fails on a key the UI uses but the file lacks, and on a key nothing uses.
 
 ### Tests
 
 - `make test`
-  - Runs the i18n check and the unit test suite.
+  - Runs the full pytest suite (`uv run pytest`).
 
 ### Build Pipeline (as used by content repos)
 
-Content repos use the text-forge CLI commands directly (not the root Makefile).
-Use `whattodo/` as a local content repo for development.
+Content repos use the text-forge CLI commands via their own Makefile
+(not this repo's Makefile). `whattodo` is the reference content repo —
+keep it as a sibling peer directory.
 
 - Fast preview (no EPUB, no pandoc required):
-  - `cd whattodo && make serve`
+  - `make serve` (in the content repo)
 
 - Build EPUB only (requires `pandoc`):
-  - `cd whattodo && make epub`
+  - `make epub`
 
 - Full build (EPUB + site):
-  - `cd whattodo && make all`
+  - `make all`
 
-- Clean outputs:
-  - `cd whattodo && make clean`
+- Clean outputs (build artifacts + livelib caches in whattodo):
+  - `make clean`
 
 ## Tests (including single test)
 
-Primary tests are in `tests/test_pipeline.py` and validate pipeline functionality
-using self-contained fixtures in `tests/fixtures/`.
+The suite lives in `tests/` (~35 files). `tests/test_pipeline.py` validates the
+build pipeline on self-contained fixtures in `tests/fixtures/`; the rest cover
+the library modules, scripts and CLI wrappers the same way.
 
 Recommended full run (from text-forge root):
 
@@ -97,11 +101,10 @@ Examples:
 
 - `uv run pytest tests/test_pipeline.py -k combined -v`  # All combined tests
 - `uv run pytest tests/test_pipeline.py -k pandoc -v`   # All pandoc tests
-- `uv run pytest tests/test_pipeline.py -k consistency -v`  # Consistency tests
 
 Notes:
 
-- `scripts/conftest.py` shortens pytest node IDs for cleaner output.
+- `tests/conftest.py` shortens pytest node IDs for cleaner output.
 - Tests will skip if expected outputs/fixtures are missing.
 
 ## Code Style Guidelines
@@ -158,8 +161,8 @@ Notes:
   rewrites internal links to anchors, replaces inner content of `/// details ... ///`
   blocks with a source link, and appends chapter dates from frontmatter or Git history.
 - If you change `scripts/mkdocs-combine.py` or `scripts/pymdown-pandoc.lua`:
-  - update fixtures in `scripts/fixtures/`
-  - validate via `make CONTENT_ROOT=... test` (tests live in `scripts/tests.py`)
+  - update fixtures in `tests/fixtures/`
+  - validate via `make test` (tests live in `tests/`)
 - CI: the composite action in `action.yml` runs the same pipeline inside GitHub Actions
   (no `uv`) with pinned `mkdocs`/`mkdocs-material`/plugin versions; keep the pins in sync
   with `pyproject.toml` when bumping versions.

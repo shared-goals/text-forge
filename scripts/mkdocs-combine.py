@@ -18,25 +18,12 @@ Mode 2: Single file mode
   - Fixes internal links
   - Outputs to stdout
 
-Mode 3: Summary mode
-  python3 mkdocs-combine.py mkdocs.yml --mode summary --exclude p3-summary.md
-  - Extracts nav-ordered file list from mkdocs.yml
-  - Concatenates raw chapter content (no heading shifts, no link rewrites)
-  - Inserts <!-- FILE: filename.md --> markers between chapters
-  - Optionally writes heading index JSON to --index-output
-  - Outputs concatenated text to stdout
-
 Usage:
   # Mode 1: Process mkdocs.yml for EPUB
   python3 mkdocs-combine.py mkdocs.yml > combined.md
 
   # Mode 2: Process single file with heading adjustment
   python3 mkdocs-combine.py chapter.md --level 1 > output.md
-
-  # Mode 3: Prepare source for AI summarization
-  python3 mkdocs-combine.py mkdocs.yml --mode summary \\
-    --exclude p3-summary.md --index-output build/heading_index.json \\
-    > build/summary_source.md
 
   # Mode 1, with the base URL used for books that are not in the appendix
   python3 mkdocs-combine.py mkdocs.yml --site-url https://text.sharedgoals.ru/ \
@@ -62,7 +49,6 @@ naming the file and the ids, rather than emitting a dangling `#<slug>-quote_N`.
 """
 
 import argparse
-import json
 import re
 import subprocess
 import sys
@@ -1096,94 +1082,6 @@ def mode_mkdocs(config_path: str, site_url: str = DEFAULT_SITE_URL) -> str:
     return result
 
 
-def extract_headings_with_anchors(content: str) -> list[tuple[str, str]]:
-    """
-    Extract all headings with {#anchor} from markdown content.
-
-    Returns list of tuples: (heading_text, anchor)
-    Only returns headings that have explicit anchors.
-    """
-    pattern = r"^#{1,6}\s+(.+?)\s*\{#([^}]+)\}\s*$"
-    return re.findall(pattern, content, re.MULTILINE)
-
-
-def mode_summary(
-    config_path: str,
-    exclude: list[str] | None = None,
-    index_output: str | None = None,
-) -> str:
-    """
-    Mode 3: Prepare source text for AI summarization.
-
-    - Extracts nav-ordered file list from mkdocs.yml
-    - Skips files listed in --exclude
-    - Concatenates raw chapter content (no heading shifts, no link rewrites)
-    - Inserts <!-- FILE: filename.md --> markers between chapters
-    - Optionally writes heading index JSON to index_output
-    - Returns concatenated text
-    """
-    config = load_yaml_config(config_path)
-
-    if "docs_dir" not in config:
-        raise ValueError("Config missing 'docs_dir'")
-    if "nav" not in config:
-        raise ValueError("Config missing 'nav'")
-
-    config_dir = Path(config_path).parent
-    docs_dir = config_dir / config["docs_dir"]
-
-    if not docs_dir.exists():
-        raise FileNotFoundError(f"Docs directory not found: {docs_dir}")
-
-    exclude_set = set(exclude or [])
-    nav_files = flatten_nav_files(config["nav"])
-    heading_index: dict[str, str] = {}  # "filename_without_md#anchor" -> "Heading text"
-    combined: list[str] = []
-
-    for filepath in nav_files:
-        if filepath in exclude_set:
-            print(f"[INFO] Skipping excluded: {filepath}", file=sys.stderr)
-            continue
-
-        file_path = docs_dir / filepath
-        if not file_path.exists():
-            print(f"[WARN] File not found: {file_path}", file=sys.stderr)
-            continue
-
-        print(f"[INFO] Processing: {filepath}", file=sys.stderr)
-
-        try:
-            content = file_path.read_text(encoding="utf-8")
-            content_body = remove_frontmatter(content).lstrip("\n")
-
-            # Extract headings for the index
-            filename_base = filepath.replace(".md", "")
-            headings = extract_headings_with_anchors(content_body)
-            for heading_text, anchor in headings:
-                key = f"{filename_base}#{anchor}"
-                heading_index[key] = heading_text
-
-            # Add file marker and content
-            combined.append(f"<!-- FILE: {filepath} -->\n{content_body}")
-
-        except (OSError, UnicodeError, ValueError) as e:
-            print(f"[ERROR] Processing {filepath}: {e}", file=sys.stderr)
-            continue
-
-    # Write heading index if requested
-    if index_output:
-        index_path = Path(index_output)
-        index_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(index_path, "w", encoding="utf-8") as f:
-            json.dump(heading_index, f, ensure_ascii=False, indent=2)
-        print(
-            f"[INFO] Heading index: {index_path} ({len(heading_index)} entries)",
-            file=sys.stderr,
-        )
-
-    return "\n\n".join(combined)
-
-
 def mode_single_file(input_file: str, level: int) -> str:
     """
     Mode 2: Process single markdown file.
@@ -1230,10 +1128,10 @@ def main():
     # Optional: explicit mode selection
     parser.add_argument(
         "--mode",
-        choices=["mkdocs", "single", "summary"],
+        choices=["mkdocs", "single"],
         default=None,
-        help="Processing mode: mkdocs (EPUB combine), single (one file), "
-        "summary (AI summarization source). Auto-detected if omitted.",
+        help="Processing mode: mkdocs (EPUB combine) or single (one file). "
+        "Auto-detected if omitted.",
     )
 
     # Optional: level for single file mode
@@ -1252,21 +1150,6 @@ def main():
         f"(default: {DEFAULT_SITE_URL})",
     )
 
-    # Optional: exclude files for summary mode
-    parser.add_argument(
-        "--exclude",
-        nargs="*",
-        default=[],
-        help="Filenames to exclude in summary mode (e.g. p3-summary.md)",
-    )
-
-    # Optional: heading index output for summary mode
-    parser.add_argument(
-        "--index-output",
-        default=None,
-        help="Path to write heading index JSON (summary mode only)",
-    )
-
     args = parser.parse_args()
 
     # Auto-detect mode if not specified
@@ -1281,9 +1164,6 @@ def main():
         if mode == "mkdocs":
             print("[INFO] Mode: mkdocs (EPUB combine)", file=sys.stderr)
             output = mode_mkdocs(args.input, site_url=args.site_url)
-        elif mode == "summary":
-            print("[INFO] Mode: summary (AI summarization source)", file=sys.stderr)
-            output = mode_summary(args.input, args.exclude, args.index_output)
         else:
             print(
                 f"[INFO] Mode: single file (level shift {args.level})",

@@ -30,8 +30,8 @@ SCRIPT_PATH = REPO_ROOT / "scripts" / "hindsight-wtd-ingest-wrapper.py"
 #: The grammar, in the words the CLI prints: every scope the wrapper recognises,
 #: named line by line. Kept as substrings rather than one blob so a reworded line
 #: fails loudly instead of drifting away from what the workplace docs describe --
-#: the Makefile of a content repo points at this output as the answer to "what may
-#: be combined", so the words are part of the contract.
+#: a refused `make ingest` answers with this grammar, so the words are part of
+#: the contract a content repo's user reads.
 GRAMMAR_LINES = (
     "scope: exactly one of",
     "--all",

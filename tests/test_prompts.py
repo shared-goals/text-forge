@@ -22,8 +22,10 @@ PROMPTS_DIR = pathlib.Path(__file__).resolve().parents[1] / "text_forge" / "prom
 
 
 class TestPromptNames:
-    def test_the_library_holds_exactly_the_migrated_prompts(self):
-        assert prompt_names() == ["grammar", "summarize"]
+    def test_the_library_holds_exactly_the_prompts_it_ships(self):
+        # summarize.md was removed together with the `make summary` pipeline —
+        # its only consumer; grammar is the one prompt left.
+        assert prompt_names() == ["grammar"]
 
     def test_names_have_no_md_suffix(self):
         assert all(not name.endswith(".md") for name in prompt_names())
@@ -43,7 +45,6 @@ class TestLoadPrompt:
             load_prompt("no-such-prompt")
         message = str(excinfo.value)
         assert "grammar" in message
-        assert "summarize" in message
 
     @pytest.fixture
     def dirpath(self, tmp_path):
@@ -116,10 +117,9 @@ class TestLoadPrompt:
             assert "agent: agent" not in body.splitlines()
 
     def test_body_is_returned_verbatim_after_the_leading_blank_line(self):
-        # the seam the model reads: blank line, then the prompt's own first line
-        # untouched — grammar.md opens with a heading, summarize.md with prose
+        # the seam the model reads: blank line, then the prompt's own first
+        # line untouched — grammar.md opens with a heading
         assert load_prompt("grammar").startswith("\n# ")
-        assert load_prompt("summarize").startswith("\nRead whole ")
 
     def test_body_is_padded_with_exactly_one_blank_line(self):
         for name in prompt_names():

@@ -2,8 +2,8 @@
 #
 # Development tools for text-forge contributors.
 #
-# Content repos should use their own Makefile + text-forge CLI commands.
-# See whattodo/Makefile for example.
+# Content repos use their own Makefile + the text-forge CLI commands
+# (whattodo is the reference content repo); see README.md.
 
 SHELL := /bin/bash
 
@@ -14,62 +14,54 @@ UV := uv --project $(TEXT_FORGE_DIR)
 UV_RUN := $(UV) run
 PYTHON := $(UV_RUN) python
 
-.PHONY: help install format check-i18n test clean info release
+.PHONY: help install format test clean info release
+.DEFAULT_GOAL := help
 
-help:
-	@echo "text-forge - Development Tools"
+help: ## Show available make targets
+	@awk 'BEGIN {FS = ":.*?## "}; \
+		/^##@/ { printf "\n%s\n", substr($$0, 5); next } \
+		/^[a-zA-Z0-9_-]+:.*?##/ { \
+			n = split($$2, parts, " \| "); \
+			printf "  make %-12s %s\n", $$1, parts[1]; \
+			for (i = 2; i <= n; i++) printf "%20s%s\n", "", parts[i]; \
+		}' $(MAKEFILE_LIST)
 	@echo ""
-	@echo "Targets:"
-	@echo "  make install       Sync Python dependencies (uv sync)"
-	@echo "  make format        Run Ruff check --fix and Ruff format"
-	@echo "  make check-i18n    Check translation files for consistency"
-	@echo "  make test          Run i18n check and validation tests (uses whattodo as fixture)"
-	@echo "  make clean         Remove build artifacts from whattodo"
-	@echo "  make info          Show project paths"
-	@echo "  make release       Tag and push release (triggers PyPI publish via CI/CD)"
-	@echo ""
-	@echo "For building content projects, see README.md and whattodo/Makefile"
+	@echo "Content repos (whattodo is the reference) use their own Makefile + text-forge CLI."
 
-install:
+##@ Development
+
+install: ## Sync Python dependencies (uv sync)
 	@echo "==> Syncing dependencies via uv sync..."
 	@$(UV) sync
 	@echo "✓ Dependencies installed"
 
-format:
+format: ## Run Ruff check --fix and Ruff format
 	@echo "==> Running Ruff fix and format..."
 	@$(UV_RUN) ruff check --fix $(TEXT_FORGE_DIR)
 	@$(UV_RUN) ruff format $(TEXT_FORGE_DIR)
 	@echo "✓ Code formatted"
 
-check-i18n:
-	@echo "==> Checking i18n translation files..."
-	@TRANSLATIONS_FILE="$(TEXT_FORGE_DIR)/mkdocs/overrides/assets/js/translations.json"; \
-	$(PYTHON) .github/skills/check-i18n/scripts/check_i18n.py "$$TRANSLATIONS_FILE" \
-		--html-glob "mkdocs/overrides/**/*.html" \
-		--js-glob "mkdocs/overrides/**/*.js" \
-		--key-pattern "editor_\w+"
-	@echo "✓ i18n check complete"
-
-test:
-	@echo "==> Running unit tests with minimal fixtures..."
-	@$(MAKE) check-i18n
-	@$(PYTHON) -m pytest tests/test_pipeline.py -v
+test: ## Full pytest suite (fixtures in tests/; includes the editor i18n consistency test)
+	@echo "==> Running the test suite..."
+	@$(PYTHON) -m pytest
 	@echo "✓ Tests passed"
 
-clean:
-	@echo "==> Cleaning test build artifacts..."
+clean: ## Remove test artifacts and Python caches
+	@echo "==> Cleaning test artifacts and caches..."
 	@rm -rf tests/fixtures/build
 	@find $(TEXT_FORGE_DIR) -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
 	@find $(TEXT_FORGE_DIR) -type d -name .pytest_cache -exec rm -rf {} + 2>/dev/null || true
 	@echo "✓ Cleaned"
 
-info:
+info: ## Show project paths
 	@echo "text-forge paths:"
 	@echo "  TEXT_FORGE_DIR: $(TEXT_FORGE_DIR)"
 	@echo "  Tests:          tests/"
 	@echo "  Fixtures:       tests/fixtures/"
 
-release:
+##@ Release
+
+release: ## Tag and push release (triggers PyPI publish via CI/CD)
 	@echo "==> Creating release..."
 	@CURRENT=$$(grep '^version = ' pyproject.toml | cut -d'"' -f2); \
 	if [ -z "$$CURRENT" ]; then \
