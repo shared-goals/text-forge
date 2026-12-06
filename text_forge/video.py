@@ -26,19 +26,26 @@ from urllib.parse import parse_qs, urlparse
 
 MARKER = "type:video"
 
-_YOUTUBE_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com",
-                  "youtube-nocookie.com", "www.youtube-nocookie.com"}
+_YOUTUBE_HOSTS = {
+    "youtube.com",
+    "www.youtube.com",
+    "m.youtube.com",
+    "youtube-nocookie.com",
+    "www.youtube-nocookie.com",
+}
 _VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 _VIDEO_EXTENSIONS = (".mp4", ".webm", ".ogv", ".ogg", ".m4v")
-_IFRAME_ALLOW = ("accelerometer; autoplay; clipboard-write; encrypted-media; "
-                 "gyroscope; picture-in-picture; web-share")
+_IFRAME_ALLOW = (
+    "accelerometer; autoplay; clipboard-write; encrypted-media; "
+    "gyroscope; picture-in-picture; web-share"
+)
 _IFRAME_STYLE = "width:100%;aspect-ratio:16/9;height:auto;border:0;"
 
 MARKER_LINE = re.compile(
-    r'^[ \t]*!\[type:video\]\('
-    r'(?:<(?P<angle>[^>]+)>|(?P<url>[^)\s]+))'
+    r"^[ \t]*!\[type:video\]\("
+    r"(?:<(?P<angle>[^>]+)>|(?P<url>[^)\s]+))"
     r'(?:\s+(?:"(?P<title_dq>[^"]*)"|\'(?P<title_sq>[^\']*)\'))?'
-    r'[ \t]*\)[ \t]*$',
+    r"[ \t]*\)[ \t]*$",
     re.MULTILINE,
 )
 

@@ -35,10 +35,13 @@ def corpus_book_ids(export_dir, limit):
     is exactly what the test counts. (The curation file cannot be the source: it
     holds 55 entries, fewer than any caller here asks for.)
     """
-    records = json.loads((export_dir / "livelib-books.json").read_text(encoding="utf-8"))
+    records = json.loads(
+        (export_dir / "livelib-books.json").read_text(encoding="utf-8")
+    )
     key = re.compile(r"https?://(?:www\.)?livelib\.ru/book/(\d+)")
-    ids = sorted({m.group(1) for r in records
-                  for m in [key.match(r.get("book_url") or "")] if m})
+    ids = sorted(
+        {m.group(1) for r in records for m in [key.match(r.get("book_url") or "")] if m}
+    )
     assert len(ids) >= limit, (len(ids), limit)
     return ids[:limit]
 
@@ -49,8 +52,9 @@ class TestLivelibOutsideBooks:
         assert livelib_outside_books(tmp_path) == []
 
     def test_chapter_link_is_reported(self, tmp_path):
-        write_text(tmp_path, "ch.md",
-                   "[Книга](https://www.livelib.ru/book/1001616054)\n")
+        write_text(
+            tmp_path, "ch.md", "[Книга](https://www.livelib.ru/book/1001616054)\n"
+        )
         found = livelib_outside_books(tmp_path)
         assert len(found) == 1
         assert found[0]["url"] == "https://www.livelib.ru/book/1001616054"
@@ -58,21 +62,30 @@ class TestLivelibOutsideBooks:
         assert found[0]["line"] == 1
 
     def test_every_kind_is_reported(self, tmp_path):
-        write_text(tmp_path, "ch.md",
-                  "book https://www.livelib.ru/book/1 review "
-                  "https://www.livelib.ru/review/2 quote "
-                  "https://www.livelib.ru/quote/3 work "
-                  "https://www.livelib.ru/work/4\n")
+        write_text(
+            tmp_path,
+            "ch.md",
+            "book https://www.livelib.ru/book/1 review "
+            "https://www.livelib.ru/review/2 quote "
+            "https://www.livelib.ru/quote/3 work "
+            "https://www.livelib.ru/work/4\n",
+        )
         assert len(livelib_outside_books(tmp_path)) == 4
 
     def test_http_and_www_variants_reported(self, tmp_path):
-        write_text(tmp_path, "ch.md",
-                  "http://livelib.ru/book/1\nhttp://www.livelib.ru/review/2\n")
+        write_text(
+            tmp_path,
+            "ch.md",
+            "http://livelib.ru/book/1\nhttp://www.livelib.ru/review/2\n",
+        )
         assert len(livelib_outside_books(tmp_path)) == 2
 
     def test_slugged_url_kept_in_full(self, tmp_path):
-        write_text(tmp_path, "ch.md",
-                  "[К](https://www.livelib.ru/book/1001616054-chetvertyy-lednikovyy-period)\n")
+        write_text(
+            tmp_path,
+            "ch.md",
+            "[К](https://www.livelib.ru/book/1001616054-chetvertyy-lednikovyy-period)\n",
+        )
         found = livelib_outside_books(tmp_path)
         assert found[0]["url"].endswith("-chetvertyy-lednikovyy-period")
 
@@ -82,7 +95,9 @@ class TestLivelibOutsideBooks:
         books.mkdir(parents=True, exist_ok=True)
         (books / "abe.md").write_text(
             '---\nlivelib_book: "https://www.livelib.ru/book/1"\n---\n\n'
-            "— [LiveLib](https://www.livelib.ru/quote/2)\n", encoding="utf-8")
+            "— [LiveLib](https://www.livelib.ru/quote/2)\n",
+            encoding="utf-8",
+        )
         assert livelib_outside_books(tmp_path) == []
 
     def test_curation_dir_is_excluded(self, tmp_path):
@@ -90,7 +105,8 @@ class TestLivelibOutsideBooks:
         cur = tmp_path / "text" / "books" / "_curation"
         cur.mkdir(parents=True, exist_ok=True)
         (cur / "link-map.json").write_text(
-            '{"https://www.livelib.ru/book/1": "abe"}', encoding="utf-8")
+            '{"https://www.livelib.ru/book/1": "abe"}', encoding="utf-8"
+        )
         assert livelib_outside_books(tmp_path) == []
 
     def test_several_files_reported_with_paths(self, tmp_path):
@@ -103,8 +119,11 @@ class TestLivelibOutsideBooks:
         assert livelib_outside_books(tmp_path) == []
 
     def test_report_is_sorted_and_stable(self, tmp_path):
-        write_text(tmp_path, "b.md",
-                  "https://www.livelib.ru/book/2 and https://www.livelib.ru/book/1\n")
+        write_text(
+            tmp_path,
+            "b.md",
+            "https://www.livelib.ru/book/2 and https://www.livelib.ru/book/1\n",
+        )
         write_text(tmp_path, "a.md", "https://www.livelib.ru/quote/3\n")
         found = livelib_outside_books(tmp_path)
         assert found == sorted(found, key=lambda f: (f["file"], f["line"]))
@@ -122,17 +141,20 @@ class TestLocalLinkForm:
 
     @staticmethod
     def note(book_id, slug):
-        return (f'---\ntitle: "{slug}"\nstatus: read\n'
-                f'livelib_book: "https://www.livelib.ru/book/{book_id}"\n---\n\n'
-                "> Цитата ^quote_1\n\n— [LiveLib](https://www.livelib.ru/quote/9)\n")
+        return (
+            f'---\ntitle: "{slug}"\nstatus: read\n'
+            f'livelib_book: "https://www.livelib.ru/book/{book_id}"\n---\n\n'
+            "> Цитата ^quote_1\n\n— [LiveLib](https://www.livelib.ru/quote/9)\n"
+        )
 
     @staticmethod
     def books(tmp_path, *slugs):
         d = tmp_path / "books"
         d.mkdir()
         for slug in slugs:
-            (d / f"{slug}.md").write_text(TestLocalLinkForm.note("1", slug),
-                                         encoding="utf-8")
+            (d / f"{slug}.md").write_text(
+                TestLocalLinkForm.note("1", slug), encoding="utf-8"
+            )
         return d
 
     def test_relative_link_resolves_by_slug(self, tmp_path):
@@ -150,8 +172,10 @@ class TestLocalLinkForm:
         books = tmp_path / "books"
         books.mkdir()
         res = validate_text_links(
-            text_dir, books,
-            link_mappings_path={"https://www.livelib.ru/book/5": "books/ghost.md"})
+            text_dir,
+            books,
+            link_mappings_path={"https://www.livelib.ru/book/5": "books/ghost.md"},
+        )
         assert res["resolved"] == 1
 
     def test_relative_link_with_anchor_resolves(self, tmp_path):
@@ -181,9 +205,9 @@ class TestLocalLinkForm:
         is broken by the form it wrote — the form itself is pinned by the
         generator/rewriter tests, not here.
         """
-        text_dir = write_text(tmp_path, "ch.md",
-                             "[новая](books/abe.md#quote_1) "
-                             "[старая](/books/abe/)\n")
+        text_dir = write_text(
+            tmp_path, "ch.md", "[новая](books/abe.md#quote_1) [старая](/books/abe/)\n"
+        )
         books = self.books(tmp_path, "abe")
         res = validate_text_links(text_dir, books)
         assert res["total"] == 2
@@ -193,8 +217,9 @@ class TestLocalLinkForm:
 
 class TestValidationFlow:
     def test_validate_text_links_carries_the_new_key(self, tmp_path):
-        text_dir = write_text(tmp_path, "ch.md",
-                             "[Книга](https://www.livelib.ru/book/1001616054)\n")
+        text_dir = write_text(
+            tmp_path, "ch.md", "[Книга](https://www.livelib.ru/book/1001616054)\n"
+        )
         res = validate_text_links(text_dir, tmp_path / "books")
         assert "livelib_outside_books" in res
         assert len(res["livelib_outside_books"]) == 1
@@ -245,20 +270,27 @@ class TestBuildReportsIt:
 
         # the export stage is the network half: stub it, keep everything after
         monkeypatch.setattr(wtd_books_build, "export", lambda uid, out: {"stubbed": 0})
-        monkeypatch.setattr(wtd_books_build, "LivelibClient",
-                          lambda: livelib.LivelibClient(fetch=lambda url: ""))
+        monkeypatch.setattr(
+            wtd_books_build,
+            "LivelibClient",
+            lambda: livelib.LivelibClient(fetch=lambda url: ""),
+        )
         code = wtd_books_build.main(str(root))
         return code, capsys.readouterr().out
 
     def test_outside_links_are_printed(self, tmp_path, monkeypatch, capsys):
-        root = self.corpus_copy(tmp_path, "[Книга](https://www.livelib.ru/book/1001616054)\n")
+        root = self.corpus_copy(
+            tmp_path, "[Книга](https://www.livelib.ru/book/1001616054)\n"
+        )
         code, out = self.run_main(root, monkeypatch, capsys)
         assert "outside-books livelib links:" in out, out
         assert "OUTSIDE BOOKS:" in out and "chapter.md:1" in out, out
         # reported, not fatal: the rewrite is a separate, opt-in step
         assert code == 0, out
 
-    def test_chapters_full_of_livelib_links_are_counted(self, tmp_path, monkeypatch, capsys):
+    def test_chapters_full_of_livelib_links_are_counted(
+        self, tmp_path, monkeypatch, capsys
+    ):
         """A chapter full of outside links: the build prints exactly what it finds.
 
         The real corpus no longer IS that corpus — its chapters were rewritten to
@@ -276,7 +308,9 @@ class TestBuildReportsIt:
         body = "".join(f"См. https://www.livelib.ru/book/{i}\n" for i in ids)
         root = self.corpus_copy(tmp_path, body)
         code, out = self.run_main(root, monkeypatch, capsys)
-        printed = [l for l in out.splitlines() if l.startswith("outside-books livelib links:")]
+        printed = [
+            l for l in out.splitlines() if l.startswith("outside-books livelib links:")
+        ]
         assert len(printed) == 1, out
         n = int(printed[0].rsplit(":", 1)[1])
         # the count is the injected set exactly: nothing counted twice, nothing missed
@@ -284,8 +318,11 @@ class TestBuildReportsIt:
         # and the per-link report names exactly the injected set, once each
         # (the print is `  OUTSIDE BOOKS: <url> (<file>:<line>)`)
         prefix = "  OUTSIDE BOOKS: "
-        reported = [l[len(prefix):].split(" (")[0]
-                    for l in out.splitlines() if l.startswith(prefix)]
+        reported = [
+            l[len(prefix) :].split(" (")[0]
+            for l in out.splitlines()
+            if l.startswith(prefix)
+        ]
         assert len(reported) == len(ids), (len(reported), len(ids))
         assert set(reported) == {f"https://www.livelib.ru/book/{i}" for i in ids}
         assert code == 0, out

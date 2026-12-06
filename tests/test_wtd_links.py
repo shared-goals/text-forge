@@ -63,7 +63,9 @@ class TestLocalTarget:
         assert local_target({"slug": "abe", "anchor": None}) == "books/abe.md"
 
     def test_anchor_appended_after_md_path(self):
-        assert local_target({"slug": "abe", "anchor": "quote_8"}) == "books/abe.md#quote_8"
+        assert (
+            local_target({"slug": "abe", "anchor": "quote_8"}) == "books/abe.md#quote_8"
+        )
 
     def test_missing_anchor_key_reads_as_no_anchor(self):
         assert local_target({"slug": "abe"}) == "books/abe.md"
@@ -71,8 +73,12 @@ class TestLocalTarget:
 
 class TestBuildLinkMap:
     def test_book_and_review_keys_from_frontmatter(self, tmp_path):
-        books = write_books(tmp_path, abe=note("Четвертый ледниковый период",
-                                             book="1001616054", review="4201003"))
+        books = write_books(
+            tmp_path,
+            abe=note(
+                "Четвертый ледниковый период", book="1001616054", review="4201003"
+            ),
+        )
         m = build_link_map(books)
         assert m["book/1001616054"] == {"slug": "abe", "anchor": None}
         assert m["review/4201003"] == {"slug": "abe", "anchor": None}
@@ -84,14 +90,19 @@ class TestBuildLinkMap:
         assert "book/1001616054" in m
 
     def test_quote_key_gets_anchor_of_preceding_block(self, tmp_path):
-        books = write_books(tmp_path, abe=note("Т", book="1",
-                                              quotes=[("42572258", "quote_1"),
-                                                    ("49559677", "quote_2")]))
+        books = write_books(
+            tmp_path,
+            abe=note(
+                "Т", book="1", quotes=[("42572258", "quote_1"), ("49559677", "quote_2")]
+            ),
+        )
         m = build_link_map(books)
         assert m["quote/42572258"] == {"slug": "abe", "anchor": "quote_1"}
         assert m["quote/49559677"] == {"slug": "abe", "anchor": "quote_2"}
 
-    def test_quote_anchor_recognised_on_the_heading_above_the_blockquote(self, tmp_path):
+    def test_quote_anchor_recognised_on_the_heading_above_the_blockquote(
+        self, tmp_path
+    ):
         """CHARACTERIZATION PIN (new corpus shape, v0.7.4 generation).
 
         The generator moved the block id off the blockquote's last line onto a
@@ -125,16 +136,19 @@ class TestBuildLinkMap:
         assert m["quote/42572258"] == {"slug": "abe", "anchor": None}
 
     def test_edition_ids_key_to_same_note(self, tmp_path):
-        books = write_books(tmp_path, lenin=note("Ленин", book="1003248852",
-                                                extra=["1010727563"]))
+        books = write_books(
+            tmp_path, lenin=note("Ленин", book="1003248852", extra=["1010727563"])
+        )
         m = build_link_map(books)
         assert m["book/1003248852"]["slug"] == "lenin"
         assert m["book/1010727563"]["slug"] == "lenin"
 
     def test_repeated_quote_first_note_wins_and_dupe_recorded(self, tmp_path):
-        books = write_books(tmp_path,
-                           aaa=note("Первая", book="1", quotes=[("777", "quote_1")]),
-                           bbb=note("Вторая", book="2", quotes=[("777", "quote_1")]))
+        books = write_books(
+            tmp_path,
+            aaa=note("Первая", book="1", quotes=[("777", "quote_1")]),
+            bbb=note("Вторая", book="2", quotes=[("777", "quote_1")]),
+        )
         m = build_link_map(books)
         assert m["quote/777"]["slug"] == "aaa"
         dupes = m["dupes"]
@@ -162,18 +176,25 @@ class TestRewriteTextLinks:
 
     @staticmethod
     def corpus(tmp_path):
-        books = write_books(tmp_path / "text",
-                           abe=note("Четвертый ледниковый период", book="1001616054",
-                                   review="4201003",
-                                   quotes=[("42572258", "quote_1")]),
-                           king=note("Как писать книги", book="2002",
-                                    quotes=[("162379", "quote_2")]))
+        books = write_books(
+            tmp_path / "text",
+            abe=note(
+                "Четвертый ледниковый период",
+                book="1001616054",
+                review="4201003",
+                quotes=[("42572258", "quote_1")],
+            ),
+            king=note("Как писать книги", book="2002", quotes=[("162379", "quote_2")]),
+        )
         return books
 
     def test_dry_run_does_not_write(self, tmp_path):
         _ = self.corpus(tmp_path)
-        text = self.write_text(tmp_path, "p1-010-happiness.md",
-                              "[Книга](https://www.livelib.ru/book/1001616054)\n")
+        text = self.write_text(
+            tmp_path,
+            "p1-010-happiness.md",
+            "[Книга](https://www.livelib.ru/book/1001616054)\n",
+        )
         before = (text / "p1-010-happiness.md").read_text(encoding="utf-8")
         res = rewrite_text_links(tmp_path)
         assert (text / "p1-010-happiness.md").read_text(encoding="utf-8") == before
@@ -181,9 +202,12 @@ class TestRewriteTextLinks:
 
     def test_book_and_review_hit_local_page(self, tmp_path):
         _ = self.corpus(tmp_path)
-        text = self.write_text(tmp_path, "ch.md",
-                              "[Книга](https://www.livelib.ru/book/1001616054) и "
-                              "[рецензия](https://www.livelib.ru/review/4201003)\n")
+        text = self.write_text(
+            tmp_path,
+            "ch.md",
+            "[Книга](https://www.livelib.ru/book/1001616054) и "
+            "[рецензия](https://www.livelib.ru/review/4201003)\n",
+        )
         res = rewrite_text_links(tmp_path, apply=True)
         out = (text / "ch.md").read_text(encoding="utf-8")
         assert "(books/abe.md)" in out
@@ -193,39 +217,49 @@ class TestRewriteTextLinks:
 
     def test_slugged_url_rewritten(self, tmp_path):
         self.corpus(tmp_path)
-        text = self.write_text(tmp_path, "ch.md",
-                              "[К](https://www.livelib.ru/book/1001616054-chetvertyy-lednikovyy-period)\n")
+        text = self.write_text(
+            tmp_path,
+            "ch.md",
+            "[К](https://www.livelib.ru/book/1001616054-chetvertyy-lednikovyy-period)\n",
+        )
         rewrite_text_links(tmp_path, apply=True)
         assert "(books/abe.md)" in (text / "ch.md").read_text(encoding="utf-8")
 
     def test_quote_hit_gets_anchor(self, tmp_path):
         self.corpus(tmp_path)
-        text = self.write_text(tmp_path, "ch.md",
-                              "> выдержка\n\n[цитата](https://www.livelib.ru/quote/42572258-sluga)\n")
+        text = self.write_text(
+            tmp_path,
+            "ch.md",
+            "> выдержка\n\n[цитата](https://www.livelib.ru/quote/42572258-sluga)\n",
+        )
         rewrite_text_links(tmp_path, apply=True)
         assert "(books/abe.md#quote_1)" in (text / "ch.md").read_text(encoding="utf-8")
 
     def test_quote_without_anchor_falls_back_to_page(self, tmp_path):
-        _ = write_books(tmp_path / "text", abe=note("Т", book="1",
-                                                       quotes=[("777",)]))
-        text = self.write_text(tmp_path, "ch.md",
-                              "[q](https://www.livelib.ru/quote/777)\n")
+        _ = write_books(tmp_path / "text", abe=note("Т", book="1", quotes=[("777",)]))
+        text = self.write_text(
+            tmp_path, "ch.md", "[q](https://www.livelib.ru/quote/777)\n"
+        )
         rewrite_text_links(tmp_path, apply=True)
         assert "(books/abe.md)" in (text / "ch.md").read_text(encoding="utf-8")
 
     def test_miss_keeps_url_and_is_reported(self, tmp_path):
         self.corpus(tmp_path)
-        text = self.write_text(tmp_path, "ch.md",
-                              "[нет](https://www.livelib.ru/book/999999)\n")
+        text = self.write_text(
+            tmp_path, "ch.md", "[нет](https://www.livelib.ru/book/999999)\n"
+        )
         res = rewrite_text_links(tmp_path, apply=True)
         assert "livelib.ru/book/999999" in (text / "ch.md").read_text(encoding="utf-8")
         assert len(res["unresolved"]) == 1
-        assert res["unresolved"][0]["url"].startswith("https://www.livelib.ru/book/999999")
+        assert res["unresolved"][0]["url"].startswith(
+            "https://www.livelib.ru/book/999999"
+        )
 
     def test_report_entries_have_file_line_old_new(self, tmp_path):
         self.corpus(tmp_path)
-        self.write_text(tmp_path, "ch.md",
-                      "text\n[Книга](https://www.livelib.ru/book/1001616054)\n")
+        self.write_text(
+            tmp_path, "ch.md", "text\n[Книга](https://www.livelib.ru/book/1001616054)\n"
+        )
         res = rewrite_text_links(tmp_path)
         r = res["replacements_list"][0]
         assert r["file"] == "ch.md"
@@ -237,23 +271,28 @@ class TestRewriteTextLinks:
         # `root/text/books` is the layout rewrite_text_links walks: the dir that
         # holds the notes is exactly the dir that must stay untouched
         books = self.corpus(tmp_path)
-        self.write_text(tmp_path, "ch.md",
-                      "[К](https://www.livelib.ru/book/1001616054)\n")
+        self.write_text(
+            tmp_path, "ch.md", "[К](https://www.livelib.ru/book/1001616054)\n"
+        )
         inside = books / "abe.md"
         before = inside.read_text(encoding="utf-8")
         cur = books / "_curation"
         cur.mkdir(exist_ok=True)
-        (cur / "note.md").write_text("[К](https://www.livelib.ru/book/1001616054)\n",
-                                    encoding="utf-8")
+        (cur / "note.md").write_text(
+            "[К](https://www.livelib.ru/book/1001616054)\n", encoding="utf-8"
+        )
         rewrite_text_links(tmp_path, apply=True)
         assert inside.read_text(encoding="utf-8") == before
         assert "livelib.ru" in (cur / "note.md").read_text(encoding="utf-8")
 
     def test_idempotent_second_run_finds_nothing(self, tmp_path):
         self.corpus(tmp_path)
-        self.write_text(tmp_path, "ch.md",
-                      "[Книга](https://www.livelib.ru/book/1001616054) "
-                      "[ц](https://www.livelib.ru/quote/42572258)\n")
+        self.write_text(
+            tmp_path,
+            "ch.md",
+            "[Книга](https://www.livelib.ru/book/1001616054) "
+            "[ц](https://www.livelib.ru/quote/42572258)\n",
+        )
         first = rewrite_text_links(tmp_path, apply=True)
         assert first["replacements"] == 2
         second = rewrite_text_links(tmp_path, apply=True)
@@ -262,16 +301,21 @@ class TestRewriteTextLinks:
 
     def test_link_text_is_kept(self, tmp_path):
         self.corpus(tmp_path)
-        text = self.write_text(tmp_path, "ch.md",
-                              "[Четвертый ледниковый период](https://www.livelib.ru/book/1001616054)\n")
+        text = self.write_text(
+            tmp_path,
+            "ch.md",
+            "[Четвертый ледниковый период](https://www.livelib.ru/book/1001616054)\n",
+        )
         rewrite_text_links(tmp_path, apply=True)
         assert "[Четвертый ледниковый период](books/abe.md)" in (
-            text / "ch.md").read_text(encoding="utf-8")
+            text / "ch.md"
+        ).read_text(encoding="utf-8")
 
     def test_naked_url_in_prose_is_rewritten(self, tmp_path):
         self.corpus(tmp_path)
-        text = self.write_text(tmp_path, "ch.md",
-                              "См. https://www.livelib.ru/book/1001616054 далее\n")
+        text = self.write_text(
+            tmp_path, "ch.md", "См. https://www.livelib.ru/book/1001616054 далее\n"
+        )
         rewrite_text_links(tmp_path, apply=True)
         body = (text / "ch.md").read_text(encoding="utf-8")
         assert "https://www.livelib.ru" not in body
@@ -303,8 +347,9 @@ class TestLegacyRewrite:
 
     def test_legacy_link_rewritten_to_relative_form(self, tmp_path):
         self.corpus(tmp_path)
-        text = self.write_text(tmp_path, "ch.md",
-                              "Книга [Т](/books/abe/) стоит на полке\n")
+        text = self.write_text(
+            tmp_path, "ch.md", "Книга [Т](/books/abe/) стоит на полке\n"
+        )
         res = rewrite_text_links(tmp_path, apply=True)
         out = (text / "ch.md").read_text(encoding="utf-8")
         assert "(books/abe.md)" in out
@@ -355,9 +400,11 @@ class TestLegacyRewrite:
     def test_livelib_and_legacy_links_count_in_one_pass(self, tmp_path):
         """One line holding both kinds: both land in the same report fields."""
         self.corpus(tmp_path)
-        text = self.write_text(tmp_path, "ch.md",
-                              "[К](https://www.livelib.ru/book/2002) и "
-                              "[А](/books/abe/)\n")
+        text = self.write_text(
+            tmp_path,
+            "ch.md",
+            "[К](https://www.livelib.ru/book/2002) и [А](/books/abe/)\n",
+        )
         res = rewrite_text_links(tmp_path, apply=True)
         out = (text / "ch.md").read_text(encoding="utf-8")
         assert "(books/king.md)" in out
@@ -370,8 +417,9 @@ class TestLegacyRewrite:
     def test_new_form_is_left_untouched(self, tmp_path):
         """Idempotence by target, not by luck: the new form is no candidate."""
         self.corpus(tmp_path)
-        text = self.write_text(tmp_path, "ch.md",
-                              "[Книга](books/abe.md) и [ц](books/abe.md#quote_1)\n")
+        text = self.write_text(
+            tmp_path, "ch.md", "[Книга](books/abe.md) и [ц](books/abe.md#quote_1)\n"
+        )
         before = (text / "ch.md").read_text(encoding="utf-8")
         res = rewrite_text_links(tmp_path, apply=True)
         assert (text / "ch.md").read_text(encoding="utf-8") == before
@@ -387,9 +435,12 @@ class TestLegacyRewrite:
         One line holding both kinds is what the corpus looks like mid-migration.
         """
         self.corpus(tmp_path)
-        self.write_text(tmp_path, "ch.md",
-                       "[К](https://www.livelib.ru/book/2002) "
-                       "[А](/books/abe/) [ц](/books/abe/#quote_1)\n")
+        self.write_text(
+            tmp_path,
+            "ch.md",
+            "[К](https://www.livelib.ru/book/2002) "
+            "[А](/books/abe/) [ц](/books/abe/#quote_1)\n",
+        )
         first = rewrite_text_links(tmp_path, apply=True)
         assert first["replacements"] == 3
         second = rewrite_text_links(tmp_path, apply=True)
@@ -413,8 +464,10 @@ class TestLegacyRewrite:
     def test_author_link_style_line_rewritten(self, tmp_path):
         """The `{ .author }` shape the corpus uses: only the target changes."""
         self.corpus(tmp_path)
-        text = self.write_text(tmp_path, "ch.md",
-                              "\t[Аа](/books/abe/#quote_1){ .author }\n")
+        text = self.write_text(
+            tmp_path, "ch.md", "\t[Аа](/books/abe/#quote_1){ .author }\n"
+        )
         rewrite_text_links(tmp_path, apply=True)
-        assert "(books/abe.md#quote_1){ .author }" in (
-            text / "ch.md").read_text(encoding="utf-8")
+        assert "(books/abe.md#quote_1){ .author }" in (text / "ch.md").read_text(
+            encoding="utf-8"
+        )

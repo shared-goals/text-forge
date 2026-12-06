@@ -406,11 +406,15 @@ class TestHyphenCompounds:
     """
 
     def test_latin_abbreviation_with_hyphen_is_not_a_homoglyph(self):
-        got = typography_issues([AddedLine("f.md", 1, "Автоматизация HR-процессов компании.", "x")])
+        got = typography_issues(
+            [AddedLine("f.md", 1, "Автоматизация HR-процессов компании.", "x")]
+        )
         assert [i.kind for i in got if i.kind == "homoglyph"] == []
 
     def test_cyrillic_dash_cyrillic_is_still_fine(self):
-        got = typography_issues([AddedLine("f.md", 1, "Кто-то решил что-то сделать.", "x")])
+        got = typography_issues(
+            [AddedLine("f.md", 1, "Кто-то решил что-то сделать.", "x")]
+        )
         assert got == []
 
     def test_homoglyph_inside_one_hyphen_part_is_still_caught(self):

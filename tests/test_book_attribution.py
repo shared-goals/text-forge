@@ -93,10 +93,7 @@ class TestStoredUrlIsUsedVerbatim:
         work = "https://www.livelib.ru/work/1007148466-skazhi-zhizni-da-viktor-frankl"
         out = "\n".join(lines({"author": "Виктор Франкл", "livelib_book": work}))
         assert "/book/" not in out
-        assert out == (
-            "Автор: Виктор Франкл\n"
-            f"Ссылка: [{work}]({work})"
-        )
+        assert out == (f"Автор: Виктор Франкл\nСсылка: [{work}]({work})")
 
     def test_a_non_numeric_id_has_no_page_to_point_at(self):
         """An id-less value is no page, so no link line is padded in — and the
@@ -110,8 +107,8 @@ class TestStoredUrlIsUsedVerbatim:
         [
             "",
             "   ",
-            "livelib.ru/book/1000443129",       # no scheme: not a link
-            "ftp://livelib.ru/book/1",          # not a web scheme
+            "livelib.ru/book/1000443129",  # no scheme: not a link
+            "ftp://livelib.ru/book/1",  # not a web scheme
             "javascript:alert(1)",
             "javascript:///book/1",
             "javascript:alert(document.cookie)",
@@ -167,10 +164,10 @@ class TestAuthorValidity:
             None,
             "",
             "   ",
-            "4,6",                                  # a rating is not a name
+            "4,6",  # a rating is not a name
             "10",
-            "А. Ф.",                              # initials only
-            ["Сергей", "4,6"],                    # a list with an unusable part
+            "А. Ф.",  # initials only
+            ["Сергей", "4,6"],  # a list with an unusable part
             {"name": "Сергей Довлатов"},
             4.6,
         ],
@@ -222,7 +219,9 @@ class TestOmission:
         """Each line stands on its own data: one field being unusable must not
         drag the other down, and one being present must not pad the other in."""
         assert lines({"author": "Анатолий Рыбаков"}) == ["Автор: Анатолий Рыбаков"]
-        assert lines({"livelib_book": BOOK_URL}) == [f"Ссылка: [{BOOK_URL}]({BOOK_URL})"]
+        assert lines({"livelib_book": BOOK_URL}) == [
+            f"Ссылка: [{BOOK_URL}]({BOOK_URL})"
+        ]
         assert lines({"author": "", "livelib_book": BOOK_URL}) == [
             f"Ссылка: [{BOOK_URL}]({BOOK_URL})"
         ]

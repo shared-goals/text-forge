@@ -157,6 +157,7 @@ NO_FINDINGS_REPORT = """# Отчёт
 Находок нет. Разбивок нет. Типографики нет.
 """
 
+
 def test_clean_report_with_marker_exits_zero(tmp_path):
     report = tmp_path / "report.md"
     report.write_text(NO_FINDINGS_REPORT, encoding="utf-8")

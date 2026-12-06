@@ -268,9 +268,12 @@ def render_status_sections(books_dir) -> tuple[str, list[dict]]:
         blocks.append(
             "\n".join(
                 [f"/// details | {heading} ({len(entries)})"]
-                + [f"- [{author} — {title}]({target})" if author
-                   else f"- [{title}]({target})"
-                   for title, author, target in entries]
+                + [
+                    f"- [{author} — {title}]({target})"
+                    if author
+                    else f"- [{title}]({target})"
+                    for title, author, target in entries
+                ]
                 + ["///"]
             )
         )

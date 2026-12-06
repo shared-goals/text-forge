@@ -817,9 +817,12 @@ class TestNoteProperties:
             if line.startswith("## "):
                 break
             assert line == "", line
-        assert "livelib.ru/book/" not in "\n".join(
-            l for l in lines[close + 1 :] if not l.startswith("— ")
-        ).split("### 1")[0]
+        assert (
+            "livelib.ru/book/"
+            not in "\n".join(
+                l for l in lines[close + 1 :] if not l.startswith("— ")
+            ).split("### 1")[0]
+        )
 
     def test_no_line_is_bold_and_no_label_word_survives(self):
         """The old byline shape is gone: no `**author**`, no `LiveLib` label,
@@ -913,7 +916,7 @@ class TestNoteProperties:
         """
         entry = self.entry(author="4,6", book="no-id-here")
         md = render_note(entry)
-        assert md.endswith("---\n")            # the fence closes the file
+        assert md.endswith("---\n")  # the fence closes the file
         assert self.props(md) == []
         for label in ("Автор:", "Ссылка:", "Полка:"):
             assert label not in md

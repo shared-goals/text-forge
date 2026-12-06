@@ -14,13 +14,26 @@ from text_forge.wtd_books import resolve_edition_cached
 TARGET = "1000898792"
 
 
-def card(id_=TARGET, title="Драйв. Что на самом деле нас мотивирует",
-         authors=("Дэниел Пинк",)):
-    return json.dumps({"status": 200, "error": None, "payload": {"data": {
-        "id": int(id_), "title": title,
-        "url": f"/book/{id_}-slug",
-        "authors": [{"full_name": a} for a in authors]}}},
-        separators=(",", ":"))
+def card(
+    id_=TARGET,
+    title="Драйв. Что на самом деле нас мотивирует",
+    authors=("Дэниел Пинк",),
+):
+    return json.dumps(
+        {
+            "status": 200,
+            "error": None,
+            "payload": {
+                "data": {
+                    "id": int(id_),
+                    "title": title,
+                    "url": f"/book/{id_}-slug",
+                    "authors": [{"full_name": a} for a in authors],
+                }
+            },
+        },
+        separators=(",", ":"),
+    )
 
 
 class TestEditionsCache:
@@ -31,14 +44,17 @@ class TestEditionsCache:
         def fetch(url, timeout=30):
             calls.append(url)
             return card()
+
         client = LivelibClient(fetch=fetch)
         first = resolve_edition_cached(TARGET, cache_path=cache, client=client)
         second = resolve_edition_cached(TARGET, cache_path=cache, client=client)
         assert first["title"] == "Драйв. Что на самом деле нас мотивирует"
         assert second == first
         assert len(calls) == 1, "second build must be offline (cache hit)"
-        assert json.loads(cache.read_text(encoding="utf-8"))[TARGET]["title"] == \
-            "Драйв. Что на самом деле нас мотивирует"
+        assert (
+            json.loads(cache.read_text(encoding="utf-8"))[TARGET]["title"]
+            == "Драйв. Что на самом деле нас мотивирует"
+        )
 
     def test_unresolved_id_is_cached_so_a_rebuild_does_not_retry(self, tmp_path):
         cache = tmp_path / "editions-cache.json"
@@ -47,6 +63,7 @@ class TestEditionsCache:
         def fetch(url, timeout=30):
             calls.append(url)
             return json.dumps({"payload": {"data": {}}})
+
         client = LivelibClient(fetch=fetch)
         a = resolve_edition_cached(TARGET, cache_path=cache, client=client)
         b = resolve_edition_cached(TARGET, cache_path=cache, client=client)
@@ -56,21 +73,29 @@ class TestEditionsCache:
     def test_cache_records_where_the_title_came_from(self, tmp_path):
         cache = tmp_path / "editions-cache.json"
         client = LivelibClient(fetch=lambda u: card(title="T"))
-        assert resolve_edition_cached(TARGET, cache_path=cache,
-                                     client=client)["source"] == "api"
+        assert (
+            resolve_edition_cached(TARGET, cache_path=cache, client=client)["source"]
+            == "api"
+        )
         miss = LivelibClient(fetch=lambda u: json.dumps({"payload": {"data": {}}}))
-        assert resolve_edition_cached("999999", cache_path=cache,
-                                     client=miss)["source"] == "none"
+        assert (
+            resolve_edition_cached("999999", cache_path=cache, client=miss)["source"]
+            == "none"
+        )
 
     def test_cache_is_written_even_for_a_nested_path(self, tmp_path):
         cache = tmp_path / "deep" / "nested" / "editions-cache.json"
-        resolve_edition_cached(TARGET, cache_path=cache,
-                              client=LivelibClient(fetch=lambda u: card(title="T")))
+        resolve_edition_cached(
+            TARGET,
+            cache_path=cache,
+            client=LivelibClient(fetch=lambda u: card(title="T")),
+        )
         assert cache.exists()
 
     def test_no_cache_path_still_resolves(self):
-        got = resolve_edition_cached(TARGET,
-                                    client=LivelibClient(fetch=lambda u: card(title="T")))
+        got = resolve_edition_cached(
+            TARGET, client=LivelibClient(fetch=lambda u: card(title="T"))
+        )
         assert got["title"] == "T"
 
 
@@ -87,20 +112,24 @@ class TestCachedLookup:
 
     def test_absent_key_fetches(self):
         from text_forge.wtd_books import _cached_lookup
+
         calls = []
         cache = {}
-        assert _cached_lookup(cache, "k", has_answer,
-                             lambda: calls.append(1) or {"answer": "v"}) == {"answer": "v"}
+        assert _cached_lookup(
+            cache, "k", has_answer, lambda: calls.append(1) or {"answer": "v"}
+        ) == {"answer": "v"}
         assert calls == [1]
         assert cache == {"k": {"answer": "v"}}
 
     def test_placeholder_without_answer_field_fetches(self):
         """A record written by another builder is not an answer."""
         from text_forge.wtd_books import _cached_lookup
+
         calls = []
         cache = {"k": {"title": "запись другого строителя"}}
-        assert _cached_lookup(cache, "k", has_answer,
-                             lambda: calls.append(1) or {"answer": "v"}) == {"answer": "v"}
+        assert _cached_lookup(
+            cache, "k", has_answer, lambda: calls.append(1) or {"answer": "v"}
+        ) == {"answer": "v"}
         assert calls == [1]
         # the fresh record REPLACES the placeholder: no half-true provenance is
         # kept beside an answer the source just gave
@@ -120,16 +149,22 @@ class TestCachedLookup:
     def test_an_empty_record_is_no_answer(self):
         """`{}` (and None) carries no field, so the fetch still runs."""
         from text_forge.wtd_books import _cached_lookup
+
         for record in ({}, None):
             cache = {"k": record}
             # a placeholder record is completed in place, keeping what the other
             # builder wrote when it was a dict
-            assert _cached_lookup(cache, "k", has_answer,
-                                 lambda: {"answer": None})["answer"] is None
+            assert (
+                _cached_lookup(cache, "k", has_answer, lambda: {"answer": None})[
+                    "answer"
+                ]
+                is None
+            )
 
     def test_a_none_from_fetch_writes_nothing(self):
         """Unreachable is a miss, not a record: the cache file stays untouched."""
         from text_forge.wtd_books import _cached_lookup
+
         cache = {}
         assert _cached_lookup(cache, "k", has_answer, lambda: None) is None
         assert cache == {}
@@ -137,6 +172,7 @@ class TestCachedLookup:
     def test_a_raising_fetch_writes_nothing_and_reports_no_crash(self):
         """A transport failure is a miss, never raised over the whole build."""
         from text_forge.wtd_books import _cached_lookup
+
         cache = {}
 
         def boom():
@@ -150,9 +186,11 @@ class TestCachedLookup:
         builder's now-unverified fields into the answered record.
         """
         from text_forge.wtd_books import _cached_lookup
+
         cache = {"k": {"title": "T"}}
-        assert _cached_lookup(cache, "k", has_answer,
-                             lambda: {"source": "api"}) == {"source": "api"}
+        assert _cached_lookup(cache, "k", has_answer, lambda: {"source": "api"}) == {
+            "source": "api"
+        }
         assert cache["k"] == {"source": "api"}
 
     def test_load_and_store_round_trip_a_cache_file(self, tmp_path):
@@ -160,8 +198,9 @@ class TestCachedLookup:
         and a nested directory is created for the store.
         """
         from text_forge.wtd_books import _load_cache, _store_cache
+
         path = tmp_path / "deep" / "nested" / "c.json"
-        assert _load_cache(path) == {}                 # absent: no record, no crash
+        assert _load_cache(path) == {}  # absent: no record, no crash
         data = {"7": {"work_id": None}, "9": {"title": "Т"}}
         _store_cache(path, data)
         assert _load_cache(path) == data
@@ -174,12 +213,14 @@ class TestCachedLookup:
     def test_a_missing_path_is_no_read_and_no_write(self, tmp_path):
         """No cache asked for, no file touched — the resolution still answers."""
         from text_forge.wtd_books import _cached_lookup, _load_cache, _store_cache
+
         path = tmp_path / "untouched.json"
         cache = _load_cache(None)
-        assert _cached_lookup(cache, "k", has_answer, lambda: {"answer": "v"}) \
-            == {"answer": "v"}
+        assert _cached_lookup(cache, "k", has_answer, lambda: {"answer": "v"}) == {
+            "answer": "v"
+        }
         _store_cache(None, cache)
-        assert not path.exists()                       # only an explicit store writes
+        assert not path.exists()  # only an explicit store writes
         _store_cache(path, cache)
         assert _load_cache(path) == cache
 
@@ -188,6 +229,7 @@ class TestCachedLookup:
         the build rebuilds it instead of dying on it.
         """
         from text_forge.wtd_books import _load_cache, _store_cache
+
         path = tmp_path / "c.json"
         for junk in ("", "not json at all", "[]", '"a string"'):
             path.write_text(junk, encoding="utf-8")
@@ -200,11 +242,12 @@ class TestCachedLookup:
         a key the fetch could not answer stays out of what gets written.
         """
         from text_forge.wtd_books import _cached_lookup, _load_cache, _store_cache
+
         path = tmp_path / "c.json"
         cache = _load_cache(path)
         assert _cached_lookup(cache, "k", has_answer, lambda: None) is None
-        _store_cache(path, cache)                     # the caller's single store
-        assert _load_cache(path) == {}               # nothing recorded for `k`
+        _store_cache(path, cache)  # the caller's single store
+        assert _load_cache(path) == {}  # nothing recorded for `k`
 
 
 def has_answer(record) -> bool:

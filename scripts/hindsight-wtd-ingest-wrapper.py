@@ -322,37 +322,61 @@ def build_arg_parser() -> argparse.ArgumentParser:
         epilog=SCOPE_GRAMMAR,
     )
     parser.add_argument("--text-forge", type=pathlib.Path, default=DEFAULT_TEXT_FORGE)
-    parser.add_argument("--root", type=pathlib.Path, required=True,
-                      help="WTD repository root containing mkdocs.yml")
+    parser.add_argument(
+        "--root",
+        type=pathlib.Path,
+        required=True,
+        help="WTD repository root containing mkdocs.yml",
+    )
     parser.add_argument("--api-url", default=DEFAULT_API_URL)
     parser.add_argument("--bank", default=DEFAULT_BANK)
     parser.add_argument("--strategy", default=DEFAULT_STRATEGY)
     parser.add_argument("--chapter", help="Scope: one chapter slug, e.g. p2-200-text")
-    parser.add_argument("--section",
-                      help="Scope: narrow --chapter to one section_uid or anchor")
+    parser.add_argument(
+        "--section", help="Scope: narrow --chapter to one section_uid or anchor"
+    )
     parser.add_argument("--commit", help="Scope: one commit (parent..commit)")
     parser.add_argument("--since", help="Scope: from this ref (inclusive) through HEAD")
-    parser.add_argument("--after", help="Scope: after this ref (exclusive) through HEAD")
-    parser.add_argument("--all", action="store_true",
-                      help="Scope: whole corpus (rare full reingest)")
-    parser.add_argument("--scope", action="store_true",
-                      help="Print the scope grammar and exit")
-    parser.add_argument("--plan-only", action="store_true",
-                      help="Only print computed section/chapter plan")
-    parser.add_argument("--limit", type=int, default=None,
-                      help="Chunk limit (default: all)")
-    parser.add_argument("--summary", action="store_true",
-                      help="Print inventory summary before ingest")
-    parser.add_argument("--no-drafts", action="store_true",
-                      help="Exclude draft chapters from inventory")
-    parser.add_argument("--yes", action="store_true",
-                      help="Actually ingest memories (default is preview)")
-    parser.add_argument("--batch-size", type=int, default=25,
-                      help="Items per retain request")
-    parser.add_argument("--update-mode", choices=["replace", "append"], default="replace",
-                      help="Document update policy")
-    parser.add_argument("--delta", action="store_true",
-                      help="Alias for --update-mode append")
+    parser.add_argument(
+        "--after", help="Scope: after this ref (exclusive) through HEAD"
+    )
+    parser.add_argument(
+        "--all", action="store_true", help="Scope: whole corpus (rare full reingest)"
+    )
+    parser.add_argument(
+        "--scope", action="store_true", help="Print the scope grammar and exit"
+    )
+    parser.add_argument(
+        "--plan-only",
+        action="store_true",
+        help="Only print computed section/chapter plan",
+    )
+    parser.add_argument(
+        "--limit", type=int, default=None, help="Chunk limit (default: all)"
+    )
+    parser.add_argument(
+        "--summary", action="store_true", help="Print inventory summary before ingest"
+    )
+    parser.add_argument(
+        "--no-drafts", action="store_true", help="Exclude draft chapters from inventory"
+    )
+    parser.add_argument(
+        "--yes",
+        action="store_true",
+        help="Actually ingest memories (default is preview)",
+    )
+    parser.add_argument(
+        "--batch-size", type=int, default=25, help="Items per retain request"
+    )
+    parser.add_argument(
+        "--update-mode",
+        choices=["replace", "append"],
+        default="replace",
+        help="Document update policy",
+    )
+    parser.add_argument(
+        "--delta", action="store_true", help="Alias for --update-mode append"
+    )
     return parser
 
 

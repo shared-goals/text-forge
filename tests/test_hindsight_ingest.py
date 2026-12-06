@@ -216,7 +216,14 @@ def test_context_is_generic_no_project_persons():
     assert "Section: «H», s" in item
     assert "reader and reflector" in item
     # hard-coded project specifics must never come back
-    for banned in ("Сергей", "Sergey", "bongiozzo", "Экватор",
-                   "Что мне делать", "Shag", "authored by User",
-                   "the source author"):
+    for banned in (
+        "Сергей",
+        "Sergey",
+        "bongiozzo",
+        "Экватор",
+        "Что мне делать",
+        "Shag",
+        "authored by User",
+        "the source author",
+    ):
         assert banned not in item, banned

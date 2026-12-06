@@ -63,6 +63,7 @@ def _build_path(root: Path, name: str) -> str:
     """
     return str(root / BUILD_DIR / name)
 
+
 #: What the model is told to do with the input, appended after it (job.py --footer).
 #: Content, not plumbing: Russian by design, keep it verbatim.
 GRAMMAR_FOOTER = (
@@ -96,7 +97,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
             "report address check."
         ),
     )
-    parser.add_argument("--root", default=".", help="content repository root (default: cwd)")
+    parser.add_argument(
+        "--root", default=".", help="content repository root (default: cwd)"
+    )
     parser.add_argument(
         "--scope",
         choices=("wtd", "all"),
@@ -163,7 +166,15 @@ def _run(
 def resolve_commit(root: Path, ref: str) -> str | None:
     """Full commit hash for `ref`, or None when it does not resolve."""
     proc = subprocess.run(
-        ["git", "-C", str(root), "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
+        [
+            "git",
+            "-C",
+            str(root),
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            f"{ref}^{{commit}}",
+        ],
         capture_output=True,
         text=True,
         check=False,
@@ -310,7 +321,9 @@ def _report_is_new(path: Path, before: int | None) -> bool:
     return path.stat().st_mtime_ns >= before
 
 
-def main(argv: Sequence[str] | None = None, *, runner: SubprocessRunner | None = None) -> int:
+def main(
+    argv: Sequence[str] | None = None, *, runner: SubprocessRunner | None = None
+) -> int:
     """`runner` is the seam tests use: a stand-in for subprocess.run for every step."""
     args = parse_args(argv)
     root = Path(args.root).expanduser().resolve()
@@ -373,7 +386,9 @@ def main(argv: Sequence[str] | None = None, *, runner: SubprocessRunner | None =
             console.fail(str(exc))
             return EXIT_FAILED
     else:
-        print(f"report check skipped (runner {args.runner}, report {BUILD_DIR}/{REPORT_MD})")
+        print(
+            f"report check skipped (runner {args.runner}, report {BUILD_DIR}/{REPORT_MD})"
+        )
     return EXIT_OK
 
 

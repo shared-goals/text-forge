@@ -29,7 +29,9 @@ def _is_book_page(page) -> bool:
     bytes its author wrote.
     """
     try:
-        path = str(getattr(page.file, "src_uri", None) or page.file.src_path).replace("\\", "/")
+        path = str(getattr(page.file, "src_uri", None) or page.file.src_path).replace(
+            "\\", "/"
+        )
     except AttributeError:
         return False
     return path.startswith("books/")

@@ -67,15 +67,23 @@ ILLEGAL_PAIRS = (
 RUNTIME_MARKERS = ("Runtime mode:", "Default scope:")
 
 
-def run_wrapper(*argv: str, root: pathlib.Path | None = None) -> subprocess.CompletedProcess:
+def run_wrapper(
+    *argv: str, root: pathlib.Path | None = None
+) -> subprocess.CompletedProcess:
     """Run the wrapper in this checkout, with an unroutable API URL.
 
     The unroutable port is the control: a command refused for its scope never
     reaches the network and never prints a runtime line, so a caller-side mistake
     cannot be reported as a server problem.
     """
-    args = [sys.executable, str(SCRIPT_PATH), "--root", str(root or REPO_ROOT),
-            "--api-url", "http://127.0.0.1:1/"]
+    args = [
+        sys.executable,
+        str(SCRIPT_PATH),
+        "--root",
+        str(root or REPO_ROOT),
+        "--api-url",
+        "http://127.0.0.1:1/",
+    ]
     args.extend(argv)
     return subprocess.run(args, capture_output=True, text=True, check=False)
 
@@ -103,15 +111,18 @@ class TestRefusals:
         assert "more than one scope" in proc.stderr
         assert "--section" in proc.stderr
 
-    @pytest.mark.parametrize("argv", [
-        ("--all",),
-        ("--chapter", "p2-200-text"),
-        ("--chapter", "p2-200-text", "--section", "word"),
-        ("--after", "HEAD~3"),
-        ("--since", "HEAD~3"),
-        ("--commit", "1234567"),
-        (),
-    ])
+    @pytest.mark.parametrize(
+        "argv",
+        [
+            ("--all",),
+            ("--chapter", "p2-200-text"),
+            ("--chapter", "p2-200-text", "--section", "word"),
+            ("--after", "HEAD~3"),
+            ("--since", "HEAD~3"),
+            ("--commit", "1234567"),
+            (),
+        ],
+    )
     def test_legal_scopes_are_not_refused_by_the_grammar(self, argv):
         """Legal scopes fail later (no server) or succeed — never on the grammar."""
         proc = run_wrapper(*argv)
@@ -130,7 +141,9 @@ class TestScopeFlag:
         """Findable before a failure: --help carries the same text as --scope."""
         proc = subprocess.run(
             [sys.executable, str(SCRIPT_PATH), "--root", str(REPO_ROOT), "--help"],
-            capture_output=True, text=True, check=False,
+            capture_output=True,
+            text=True,
+            check=False,
         )
         assert proc.returncode == 0
         assert "scope: exactly one of" in proc.stdout

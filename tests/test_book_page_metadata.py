@@ -8,8 +8,8 @@ def test_book_metadata_is_rendered_from_frontmatter_only(tmp_path):
     books.mkdir(parents=True)
     config_path = tmp_path / "mkdocs.yml"
     config_path.write_text(
-        'site_name: Test\nplugins:\n  - text-forge:\n      auto_configure_theme: false\n'
-        'markdown_extensions: [attr_list]\n',
+        "site_name: Test\nplugins:\n  - text-forge:\n      auto_configure_theme: false\n"
+        "markdown_extensions: [attr_list]\n",
         encoding="utf-8",
     )
     metadata = "---\nmy_mark: 10\nstatus: read\n---\n\n"
@@ -27,7 +27,7 @@ def test_book_metadata_is_rendered_from_frontmatter_only(tmp_path):
     # a /work/ url is a WORK, not an edition: the reader must land on the work
     # the note names, so the stored path segment has to reach the HTML as is
     (books / "work.md").write_text(
-        '---\nauthor: Виктор Франкл\n'
+        "---\nauthor: Виктор Франкл\n"
         'livelib_book: "https://www.livelib.ru/work/1007148466-skazhi-zhizni-da"\n'
         "---\n\nТекст страницы.\n",
         encoding="utf-8",
@@ -37,7 +37,9 @@ def test_book_metadata_is_rendered_from_frontmatter_only(tmp_path):
         '---\nauthor: "4,6"\nlivelib_book: "no-id-here"\n---\n\nТекст.\n',
         encoding="utf-8",
     )
-    (books / "unrated.md").write_text("---\nstatus: wish\n---\n\nText.\n", encoding="utf-8")
+    (books / "unrated.md").write_text(
+        "---\nstatus: wish\n---\n\nText.\n", encoding="utf-8"
+    )
     (books / "unshelved.md").write_text(
         "---\nmy_mark: 7\nstatus: none\n---\n\nText.\n", encoding="utf-8"
     )
@@ -74,8 +76,8 @@ def test_book_attribution_paragraphs_come_from_page_meta(tmp_path):
     books.mkdir(parents=True)
     config_path = tmp_path / "mkdocs.yml"
     config_path.write_text(
-        'site_name: Test\nplugins:\n  - text-forge:\n      auto_configure_theme: false\n'
-        'markdown_extensions: [attr_list]\n',
+        "site_name: Test\nplugins:\n  - text-forge:\n      auto_configure_theme: false\n"
+        "markdown_extensions: [attr_list]\n",
         encoding="utf-8",
     )
     (books / "attributed.md").write_text(
@@ -93,7 +95,7 @@ def test_book_attribution_paragraphs_come_from_page_meta(tmp_path):
         encoding="utf-8",
     )
     (books / "work.md").write_text(
-        '---\nauthor: Виктор Франкл\n'
+        "---\nauthor: Виктор Франкл\n"
         'livelib_book: "https://www.livelib.ru/work/1007148466-skazhi-zhizni-da"\n'
         "---\n\nТекст.\n",
         encoding="utf-8",
@@ -106,7 +108,7 @@ def test_book_attribution_paragraphs_come_from_page_meta(tmp_path):
     # the guard did not move: the same frontmatter on a NON-book page stays
     # invisible
     (docs / "index.md").write_text(
-        '---\nauthor: Анатолий Рыбаков\n'
+        "---\nauthor: Анатолий Рыбаков\n"
         'livelib_book: "https://www.livelib.ru/book/1000443129"\n---\n\nChapter.\n',
         encoding="utf-8",
     )

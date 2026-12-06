@@ -22,11 +22,19 @@ from text_forge.wtd_books_p3 import (
 STATUS_ORDER = ["Читаю", "Хочу прочитать", "Прочтённые", "Недочитанные"]
 
 
-def note(title, book_id, *, review=None, status=None, important=None, weight=None,
-         author=None):
+def note(
+    title,
+    book_id,
+    *,
+    review=None,
+    status=None,
+    important=None,
+    weight=None,
+    author=None,
+):
     fm = ["---", f'title: "{title}"', "tags:", "  - book"]
     if author:
-        fm.append(f'author: {author}')
+        fm.append(f"author: {author}")
     if status:
         fm.append(f"status: {status}")
     if important:
@@ -321,14 +329,18 @@ class TestLinkMapValues:
         assert render_p3_references(books, [])["link_map"] == {"book/1": "books/a.md"}
 
     def test_review_and_edition_ids_map_to_the_same_target(self, tmp_path):
-        md = ('---\ntitle: "Работа"\nstatus: read\n'
-              'livelib_book: "https://www.livelib.ru/book/777"\n'
-              'livelib_editions:\n  - "https://www.livelib.ru/book/999"\n'
-              'livelib_review: "https://www.livelib.ru/review/4242"\n---\nbody\n')
+        md = (
+            '---\ntitle: "Работа"\nstatus: read\n'
+            'livelib_book: "https://www.livelib.ru/book/777"\n'
+            'livelib_editions:\n  - "https://www.livelib.ru/book/999"\n'
+            'livelib_review: "https://www.livelib.ru/review/4242"\n---\nbody\n'
+        )
         lm = render_p3_references(write_books(tmp_path, rabota=md), [])["link_map"]
-        assert lm == {"book/777": "books/rabota.md",
-                     "book/999": "books/rabota.md",
-                     "review/4242": "books/rabota.md"}
+        assert lm == {
+            "book/777": "books/rabota.md",
+            "book/999": "books/rabota.md",
+            "review/4242": "books/rabota.md",
+        }
 
     def test_local_target_and_bullet_target_agree(self, tmp_path):
         """One producer: the map value is exactly `local_target` of the note."""
@@ -338,8 +350,10 @@ class TestLinkMapValues:
         lm = render_p3_references(books, [])["link_map"]
         entry = {"slug": "abe", "anchor": None}
         assert lm["book/1"] == local_target(entry)
-        assert "- [Абе](" + local_target(entry) + ")" in render_p3_references(
-            books, [])["text"]
+        assert (
+            "- [Абе](" + local_target(entry) + ")"
+            in render_p3_references(books, [])["text"]
+        )
 
 
 class TestShelfAuthor:
@@ -349,30 +363,32 @@ class TestShelfAuthor:
 
     def test_shelf_line_carries_author_and_title(self, tmp_path):
         """Author first, title after the em-dash — the shelf reads by name."""
-        books = write_books(tmp_path,
-                           rybakov=note("Тяжёлый песок", "1", status="read",
-                                       author="Анатолий Рыбаков"))
+        books = write_books(
+            tmp_path,
+            rybakov=note(
+                "Тяжёлый песок", "1", status="read", author="Анатолий Рыбаков"
+            ),
+        )
         text = render_p3_references(books, [])["text"]
-        assert "/// details | Прочтённые (1)\n" \
-               "- [Анатолий Рыбаков — Тяжёлый песок](books/rybakov.md)\n///" in text
+        assert (
+            "/// details | Прочтённые (1)\n"
+            "- [Анатолий Рыбаков — Тяжёлый песок](books/rybakov.md)\n///" in text
+        )
 
     def test_authorless_note_has_no_em_dash_tail(self, tmp_path):
         books = write_books(tmp_path, x=note("Икс", "1", status="read"))
-        assert "- [Икс](books/x.md)" in render_p3_references(
-            books, [])["text"]
+        assert "- [Икс](books/x.md)" in render_p3_references(books, [])["text"]
 
     def test_digit_only_author_is_not_an_author(self, tmp_path):
         """A rating sitting in the author field ('4,6') is no name: bare title."""
-        books = write_books(tmp_path, x=note("Лунная пыль", "1", status="read",
-                                            author="4,6"))
-        assert "- [Лунная пыль](books/x.md)" in render_p3_references(
-            books, [])["text"]
+        books = write_books(
+            tmp_path, x=note("Лунная пыль", "1", status="read", author="4,6")
+        )
+        assert "- [Лунная пыль](books/x.md)" in render_p3_references(books, [])["text"]
 
     def test_initials_only_author_is_not_an_author(self, tmp_path):
-        books = write_books(tmp_path, x=note("Икс", "1", status="read",
-                                            author="А. Ф."))
-        assert "- [Икс](books/x.md)" in render_p3_references(
-            books, [])["text"]
+        books = write_books(tmp_path, x=note("Икс", "1", status="read", author="А. Ф."))
+        assert "- [Икс](books/x.md)" in render_p3_references(books, [])["text"]
 
     def test_shelf_still_sorts_by_page_target(self, tmp_path):
         """The sort key stays the PAGE (`books/<slug>.md`): flipping only the
@@ -384,7 +400,8 @@ class TestShelfAuthor:
             aa=note("Антоновка", "2", status="read", author="Борис Акунин"),
         )
         body = render_p3_references(books, [])["text"].split(
-            "/// details | Прочтённые (2)")[1]
+            "/// details | Прочтённые (2)"
+        )[1]
         got = [l for l in body.splitlines() if l.startswith("- [")]
         assert got == [
             "- [Борис Акунин — Антоновка](books/aa.md)",
@@ -394,25 +411,39 @@ class TestShelfAuthor:
     def test_author_text_is_the_note_value_verbatim(self, tmp_path):
         """The shelf prints what the note DECLARES: no name-order repair here
         (the note's own slug already went through `_surname`)."""
-        books = write_books(tmp_path,
-                           chekhov=note("Попрыгунья", "1", status="read",
-                                       author="Чехов Антон"))
-        assert "- [Чехов Антон — Попрыгунья](books/chekhov.md)" in \
-            render_p3_references(books, [])["text"]
+        books = write_books(
+            tmp_path,
+            chekhov=note("Попрыгунья", "1", status="read", author="Чехов Антон"),
+        )
+        assert (
+            "- [Чехов Антон — Попрыгунья](books/chekhov.md)"
+            in render_p3_references(books, [])["text"]
+        )
 
     def test_author_of_two_authors_is_the_first_one(self, tmp_path):
         """The note declares one author (the build already took the first); the
         shelf prints that value verbatim."""
-        books = write_books(tmp_path, x=note("Икс", "1", status="read",
-                                            author="Сергей Довлатов"))
-        assert "- [Сергей Довлатов — Икс](books/x.md)" in render_p3_references(
-            books, [])["text"]
+        books = write_books(
+            tmp_path, x=note("Икс", "1", status="read", author="Сергей Довлатов")
+        )
+        assert (
+            "- [Сергей Довлатов — Икс](books/x.md)"
+            in render_p3_references(books, [])["text"]
+        )
 
     def test_bibliography_bullet_link_text_stays_the_title(self, tmp_path):
         """The author belongs to the shelves only: a bullet is thesis + title."""
-        books = write_books(tmp_path,
-                           a=note("А", "100", review="1", status="read",
-                                 important=True, weight=1,
-                                 author="Анатолий Рыбаков"))
+        books = write_books(
+            tmp_path,
+            a=note(
+                "А",
+                "100",
+                review="1",
+                status="read",
+                important=True,
+                weight=1,
+                author="Анатолий Рыбаков",
+            ),
+        )
         out = render_p3_references(books, [REVIEW_1])
         assert out["items"] == ["- Тезис А: [А](books/a.md)"]

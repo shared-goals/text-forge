@@ -21,6 +21,7 @@ Transport injection: pass `transport=` (a livelib_mcp transport, i.e.
 `fetch=` callable `(url) -> text`, which the adapter wraps. Tests use either; the
 default is the package's own retrying transport.
 """
+
 import inspect
 import json
 import pathlib
@@ -29,10 +30,19 @@ import re
 from livelib_mcp.client import TrisolarisClient
 
 # shelf URL slug → note status (livelib names, see wtd_books)
-SHELF_STATUS = {"read": "read", "reading": "reading", "unread": "unread", "want": "wish"}
+SHELF_STATUS = {
+    "read": "read",
+    "reading": "reading",
+    "unread": "unread",
+    "want": "wish",
+}
 # shelf slug → livelib-mcp collection name (the package's shelf vocabulary)
-SHELF_COLLECTION = {"read": "reads", "reading": "readings",
-                    "unread": "unreads", "want": "wants"}
+SHELF_COLLECTION = {
+    "read": "reads",
+    "reading": "readings",
+    "unread": "unreads",
+    "want": "wants",
+}
 # higher wins when the same edition sits on several shelves
 _STATUS_RANK = {"read": 0, "reading": 1, "unread": 2, "wish": 3}
 
@@ -61,6 +71,7 @@ def _as_transport(fetch):
     old fetch path had none, and a wrapper must not invent error behaviour its
     callee never had. Headers are passed on when the callee can take them.
     """
+
     def transport(method, url, *, json_body=None, headers=None):
         try:
             body = fetch(url, headers=headers)
@@ -68,6 +79,7 @@ def _as_transport(fetch):
             # a fetch written as fetch(url) takes nothing else
             body = fetch(url)
         return body if isinstance(body, dict) else json.loads(body)
+
     return transport
 
 
@@ -78,6 +90,7 @@ def _counting(transport, marks):
     checked body (payload contents), a legacy one the raw envelope — and passes
     the body through untouched, so nothing but the count changes.
     """
+
     def wrapper(method, url, *, json_body=None, headers=None):
         body = transport(method, url, json_body=json_body, headers=headers)
         if not isinstance(body, dict):
@@ -87,6 +100,7 @@ def _counting(transport, marks):
             data = body.get("data")
         marks[0] += len(data or [])
         return body
+
     return wrapper
 
 
@@ -101,6 +115,7 @@ def _id(edition_id):
 
 
 # ------------------------------------------------------ work-key heuristics
+
 
 def _norm_title(text: str) -> str:
     """Title for comparing a work title with an edition title: case, punctuation
@@ -155,7 +170,7 @@ def pick_work_id(titles: list[tuple[str, str]], title: str = "") -> str | None:
         for k, wid, run in _tokens_by_index(titles):
             if len(run) > len(want) - k:
                 continue
-            if want[k:k + len(run)] != run:
+            if want[k : k + len(run)] != run:
                 continue
             cand = (k, -len(run), wid)
             if best is None or cand < best:
@@ -203,7 +218,9 @@ class LivelibClient:
         except Exception:  # noqa: BLE001 - unreachable is a miss, not a crash
             return None
 
-    def work_id(self, edition_id: str, *, title: str = "", cache_path=None) -> str | None:
+    def work_id(
+        self, edition_id: str, *, title: str = "", cache_path=None
+    ) -> str | None:
         """The livelib work id an edition belongs to (None when unknowable).
 
         LiveLib states the relation itself, on the edition page's «Содержание»
@@ -226,14 +243,15 @@ class LivelibClient:
         key = str(edition_id)
         if key not in cache or "work_id" not in (cache[key] or {}):
             works = self._contents_stream(key)
-            if works is None:             # livelib unreachable: nothing to record
+            if works is None:  # livelib unreachable: nothing to record
                 return None
             cache[key] = {"work_id": pick_work_id(works, title)}
             if cache_path:
                 pathlib.Path(cache_path).parent.mkdir(parents=True, exist_ok=True)
                 pathlib.Path(cache_path).write_text(
                     json.dumps(cache, ensure_ascii=False, indent=1, sort_keys=True),
-                    encoding="utf-8")
+                    encoding="utf-8",
+                )
         return cache[key].get("work_id")
 
     def contents(self, edition_id: str) -> list[str]:
@@ -268,8 +286,9 @@ class LivelibClient:
             return {}
         return {
             "title": item.get("title", ""),
-            "author": ", ".join(a["full_name"] for a in item.get("authors") or []
-                               if a.get("full_name")),
+            "author": ", ".join(
+                a["full_name"] for a in item.get("authors") or [] if a.get("full_name")
+            ),
         }
 
     # -------------------------------------------------------------- shelves
@@ -294,26 +313,36 @@ class LivelibClient:
         print(f"  shelf {shelf}: {marks[0]} records → {len(records)} books")
         return records
 
-    def books(self, user_id: int, shelves=("read", "reading", "unread", "want")) -> list[dict]:
+    def books(
+        self, user_id: int, shelves=("read", "reading", "unread", "want")
+    ) -> list[dict]:
         """Merge shelves and export the original LiveLib rating as `my_mark`."""
         merged: dict[str, dict] = {}
         for shelf in shelves:
             for r in self.shelf(user_id, shelf):
                 cur = merged.get(r["edition_id"])
-                if cur is None or _STATUS_RANK[r["status"]] < _STATUS_RANK[cur["status"]]:
+                if (
+                    cur is None
+                    or _STATUS_RANK[r["status"]] < _STATUS_RANK[cur["status"]]
+                ):
                     merged[r["edition_id"]] = cur = dict(r)
                 if not cur.get("rating") and r.get("rating"):
                     cur["rating"] = r["rating"]
-        return [{
-            "book_url": f"https://www.livelib.ru/book/{b['edition_id']}",
-            "title": b["title"],
-            "author": b["author"],
-            "status": b["status"],
-            "my_mark": b.get("rating") or None,
-        } for b in merged.values()]
+        return [
+            {
+                "book_url": f"https://www.livelib.ru/book/{b['edition_id']}",
+                "title": b["title"],
+                "author": b["author"],
+                "status": b["status"],
+                "my_mark": b.get("rating") or None,
+            }
+            for b in merged.values()
+        ]
 
     @classmethod
-    def export_all(cls, user_id: int, out_dir: str, fetch=None, *, transport=None) -> dict:
+    def export_all(
+        cls, user_id: int, out_dir: str, fetch=None, *, transport=None
+    ) -> dict:
         """Full export → livelib-books.json / livelib-quotes-api.json / livelib-reviews-api.json."""
         out = pathlib.Path(out_dir)
         out.mkdir(parents=True, exist_ok=True)
@@ -324,7 +353,9 @@ class LivelibClient:
             "livelib-reviews-api.json": c.reviews(user_id),
         }
         for name, data in files.items():
-            (out / name).write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+            (out / name).write_text(
+                json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8"
+            )
         return {name: len(data) for name, data in files.items()}
 
 
@@ -334,6 +365,7 @@ export_all = LivelibClient.export_all
 
 if __name__ == "__main__":
     import sys
+
     if len(sys.argv) != 3:
         sys.exit("usage: python -m text_forge.livelib <user_id> <out_dir>")
     uid, out_dir = int(sys.argv[1]), sys.argv[2]

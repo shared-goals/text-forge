@@ -47,7 +47,8 @@ from text_forge.wtd_books_p3 import _link_key
 # a markdown link in a chapter, a bare url in prose. The url ends at `)`, a
 # quote mark or whitespace, so a url inside `[text](url)` is taken whole.
 LIVELIB_URL = re.compile(
-    r"https?://(?:www\.)?livelib\.ru/(book|work|review|quote)/(\d+)[^)\s\"']*")
+    r"https?://(?:www\.)?livelib\.ru/(book|work|review|quote)/(\d+)[^)\s\"']*"
+)
 
 # one note's anatomy: frontmatter block, quote block-ids, attribution lines
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---", re.DOTALL)
@@ -63,7 +64,9 @@ DUPES_KEY = "dupes"
 # `/` versus a trailing `.md`), so an already-canonical target matches with group 1
 # unset and the caller skips it: idempotence by target, not by luck.
 # The optional `#anchor` is what the reader asked for and is carried over.
-LOCAL_TARGET = re.compile(r"(/)?books/([A-Za-z0-9][A-Za-z0-9_-]*)(?:/|\.md)(?:#([A-Za-z0-9_-]+))?")
+LOCAL_TARGET = re.compile(
+    r"(/)?books/([A-Za-z0-9][A-Za-z0-9_-]*)(?:/|\.md)(?:#([A-Za-z0-9_-]+))?"
+)
 
 
 def _entries(text: str) -> list[tuple[str, str, str]]:
@@ -110,8 +113,7 @@ def build_link_map(books_dir) -> dict:
             normalized = "book" if kind == "work" else kind
             key = f"{normalized}/{rid}"
             if key in link_map:
-                dupes.append({"key": key, "slug": slug,
-                             "first": link_map[key]["slug"]})
+                dupes.append({"key": key, "slug": slug, "first": link_map[key]["slug"]})
                 continue
             link_map[key] = {"slug": slug, "anchor": anchor}
         # frontmatter declares the page-level ids, anchorless
@@ -130,7 +132,7 @@ def split_frontmatter(text: str) -> tuple[str, str]:
     m = FRONTMATTER.match(text)
     if not m:
         return "", text
-    return m.group(1), text[m.end():]
+    return m.group(1), text[m.end() :]
 
 
 def _frontmatter_urls(note) -> list[str]:
@@ -170,12 +172,14 @@ def local_slugs(link_map: dict) -> set:
     is the map's slugs — and `/books/ghost/` is unresolved, exactly as a livelib
     URL with no note is.
     """
-    return {entry["slug"] for entry in link_map.values()
-            if isinstance(entry, dict) and entry.get("slug")}
+    return {
+        entry["slug"]
+        for entry in link_map.values()
+        if isinstance(entry, dict) and entry.get("slug")
+    }
 
 
-def rewrite_text_links(root, apply: bool = False,
-                      link_map: dict | None = None) -> dict:
+def rewrite_text_links(root, apply: bool = False, link_map: dict | None = None) -> dict:
     """Point chapter links at local pages; report everything it would do.
 
     root — the content repo root (holds `text/`). apply=False (default) writes
@@ -225,14 +229,16 @@ def rewrite_text_links(root, apply: bool = False,
                 entry = link_map.get(key)
                 url = m.group(0)
                 if entry is None:
-                    unresolved.append({"url": url, "file": chapter.name,
-                                     "line": lineno})
+                    unresolved.append(
+                        {"url": url, "file": chapter.name, "line": lineno}
+                    )
                     continue
                 candidates_local += 1
                 target = local_target(entry)
                 file_replacements += 1
-                replaced.append({"file": chapter.name, "line": lineno,
-                               "old": url, "new": target})
+                replaced.append(
+                    {"file": chapter.name, "line": lineno, "old": url, "new": target}
+                )
                 new_text = new_text.replace(url, target)
             # the legacy pass: the same resolution, keyed by SLUG instead of by a
             # livelib id. The target already in the canonical form is no
@@ -242,22 +248,24 @@ def rewrite_text_links(root, apply: bool = False,
             # one we hold, and an unanchorable page is never invented.
             for m in LOCAL_TARGET.finditer(line):
                 url = m.group(0)
-                if not url.startswith("/"):          # already `books/<slug>.md`
+                if not url.startswith("/"):  # already `books/<slug>.md`
                     continue
                 candidates += 1
                 anchor = m.group(3)
                 slug = m.group(2)
                 if slug not in valid_slugs:
-                    unresolved.append({"url": url, "file": chapter.name,
-                                     "line": lineno})
+                    unresolved.append(
+                        {"url": url, "file": chapter.name, "line": lineno}
+                    )
                     continue
                 # the page is produced by local_target; the anchor the legacy link
                 # already carries is grafted on, since it names a block inside it
                 target = local_target({"slug": slug}) + (f"#{anchor}" if anchor else "")
                 candidates_local += 1
                 file_replacements += 1
-                replaced.append({"file": chapter.name, "line": lineno,
-                               "old": url, "new": target})
+                replaced.append(
+                    {"file": chapter.name, "line": lineno, "old": url, "new": target}
+                )
                 new_text = new_text.replace(url, target)
         if file_replacements and apply:
             chapter.write_text(new_text, encoding="utf-8")

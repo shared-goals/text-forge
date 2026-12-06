@@ -112,13 +112,21 @@ class TestScopeGrammar:
             w.parse_scope(ns(all=True, chapter="c"))
         text = str(exc.value)
         assert "exactly one of" in text
-        for flag in ("--all", "--chapter", "--section", "--commit", "--since", "--after"):
+        for flag in (
+            "--all",
+            "--chapter",
+            "--section",
+            "--commit",
+            "--since",
+            "--after",
+        ):
             assert flag in text
 
     def test_chapter_with_section_keeps_both(self):
         """The one combination a mutually exclusive group would have refused."""
         assert w.parse_scope(ns(chapter="p2-200-text", section="ux")) == (
-            "chapter", "p2-200-text"
+            "chapter",
+            "p2-200-text",
         )
 
     def test_scope_lines_cover_every_scope_flag(self):
@@ -133,7 +141,9 @@ class TestScopeFlag:
     def test_scope_prints_grammar_and_exits_zero(self, tmp_path):
         proc = subprocess.run(
             [sys.executable, str(SCRIPT_PATH), "--root", str(tmp_path), "--scope"],
-            capture_output=True, text=True, check=False,
+            capture_output=True,
+            text=True,
+            check=False,
         )
         assert proc.returncode == 0, proc.stderr
         assert "exactly one of" in proc.stdout
@@ -144,9 +154,20 @@ class TestScopeFlag:
         (root / "docs" / "02-parts" / "part-2").mkdir(parents=True)
         (root / "mkdocs.yml").write_text("nav:\n  - [p2](02-parts/part-2/p2-1-x.md)\n")
         proc = subprocess.run(
-            [sys.executable, str(SCRIPT_PATH), "--root", str(root),
-             "--api-url", "http://127.0.0.1:1/", "--all", "--after", "HEAD~3"],
-            capture_output=True, text=True, check=False,
+            [
+                sys.executable,
+                str(SCRIPT_PATH),
+                "--root",
+                str(root),
+                "--api-url",
+                "http://127.0.0.1:1/",
+                "--all",
+                "--after",
+                "HEAD~3",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
         )
         assert proc.returncode == 1
         assert "more than one scope" in proc.stderr

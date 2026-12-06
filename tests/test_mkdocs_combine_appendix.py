@@ -294,9 +294,7 @@ class TestAppendixSection:
         # the note's own body survived
         assert "Странно, что рецензия только одна" in section
 
-    def test_attribution_lands_after_the_heading_and_before_the_review(
-        self, tmp_path
-    ):
+    def test_attribution_lands_after_the_heading_and_before_the_review(self, tmp_path):
         """The appendix carries the author and the clickable source, from the
         same function the site uses — the note's frontmatter is the only source
         of both, so a rebuilt note (body starts at the review) still attributes.
@@ -362,8 +360,7 @@ class TestAppendixSection:
 
     def test_note_without_attribution_data_gets_no_lines(self, tmp_path):
         """A note carrying neither author nor source starts at its review."""
-        bare = VAYL_MD.replace(
-            'author: Петр Вайль, Александр Генис\n', "").replace(
+        bare = VAYL_MD.replace("author: Петр Вайль, Александр Генис\n", "").replace(
             'livelib_book: "https://www.livelib.ru/work/1000880978-rodnaya-rech"\n', ""
         )
         config = write_project(tmp_path, books={"vayl-rodnaya-rech": bare})
@@ -397,9 +394,7 @@ class TestAppendixSection:
         )
         # and the top-level imports keep MkDocs out of the EPUB path: the
         # script feeds pandoc, it does not render a site
-        top_imports = [
-            l for l in src.split("\n") if l.startswith(("import ", "from "))
-        ]
+        top_imports = [l for l in src.split("\n") if l.startswith(("import ", "from "))]
         assert not any("mkdocs." in l for l in top_imports)
 
     def test_the_installed_copy_is_the_same_script(self):

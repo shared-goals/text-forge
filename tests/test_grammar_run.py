@@ -103,11 +103,16 @@ class Recorder:
             # flag at all for the model's report) is written next to a path the
             # command does carry: a report sits beside the job it came from, in the
             # same build/ directory.
-            anchor = pathlib.Path(cmd[cmd.index(flag) + 1]) if flag in cmd else pathlib.Path(cmd[-1])
+            anchor = (
+                pathlib.Path(cmd[cmd.index(flag) + 1])
+                if flag in cmd
+                else pathlib.Path(cmd[-1])
+            )
             target = anchor.parent / fixture_target(fixture)
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text((FIXTURES / fixture).read_text(encoding="utf-8"),
-                             encoding="utf-8")
+            target.write_text(
+                (FIXTURES / fixture).read_text(encoding="utf-8"), encoding="utf-8"
+            )
         return subprocess.CompletedProcess(cmd, self.results.get(script, self.default))
 
 
@@ -152,7 +157,9 @@ class TestArgAssembly:
         assert cmd[cmd.index("--root") + 1] == "/w"
         assert cmd[cmd.index("--scope") + 1] == "all"
         assert "--typo" in cmd
-        assert cmd[cmd.index("--md") + 1] == str(pathlib.Path("/w") / "build" / "grammar-input.md")
+        assert cmd[cmd.index("--md") + 1] == str(
+            pathlib.Path("/w") / "build" / "grammar-input.md"
+        )
         assert cmd[cmd.index("--json") + 1] == str(
             pathlib.Path("/w") / "build" / "grammar-input.json"
         )
@@ -207,7 +214,9 @@ class TestArgAssembly:
     def test_since_with_only_keeps_the_range(self):
         # Both given reads as "the whole file, because there is nothing to diff
         # against", and grammar-diff takes the range alone.
-        args = grammar_run.parse_args(["--root", "/w", "--since", "x", "--only", "y.md"])
+        args = grammar_run.parse_args(
+            ["--root", "/w", "--since", "x", "--only", "y.md"]
+        )
         assert grammar_run.diff_args(args) == ["--since", "x"]
 
 
@@ -216,7 +225,9 @@ class TestExitCodeMapping:
         calls = Recorder(default=2)
         assert (
             grammar_run.run_grammar_diff(
-                pathlib.Path("/w"), grammar_run.parse_args(["--root", "/w"]), runner=calls
+                pathlib.Path("/w"),
+                grammar_run.parse_args(["--root", "/w"]),
+                runner=calls,
             )
             == grammar_run.NOTHING
         )
@@ -225,7 +236,9 @@ class TestExitCodeMapping:
         calls = Recorder(default=1)
         with pytest.raises(grammar_run.GrammarRunError):
             grammar_run.run_grammar_diff(
-                pathlib.Path("/w"), grammar_run.parse_args(["--root", "/w"]), runner=calls
+                pathlib.Path("/w"),
+                grammar_run.parse_args(["--root", "/w"]),
+                runner=calls,
             )
 
     def test_main_exits_zero_when_there_is_nothing_to_check(self, tmp_path, capsys):
@@ -233,7 +246,9 @@ class TestExitCodeMapping:
         # no added lines, grammar-diff exits 2, the pipeline must stop happily.
         git(tmp_path, "init", "-q", "-b", "main")
         (tmp_path / "text").mkdir()
-        (tmp_path / "text" / "index.md").write_text("---\ntitle: Hub\n---\n\n", encoding="utf-8")
+        (tmp_path / "text" / "index.md").write_text(
+            "---\ntitle: Hub\n---\n\n", encoding="utf-8"
+        )
         git(tmp_path, "add", "-A")
         git(tmp_path, "commit", "-q", "-m", "base")
         git(tmp_path, "commit", "--allow-empty", "-q", "-m", "nothing added")
@@ -274,7 +289,9 @@ class TestExitCodeMapping:
         -- which is why the line has to carry both the shape and the reason.
         """
         root, _base, _head = repo
-        rc = grammar_run.main(["--root", str(root), "--only", "text/index.md", "--since", "HEAD"])
+        rc = grammar_run.main(
+            ["--root", str(root), "--only", "text/index.md", "--since", "HEAD"]
+        )
         assert rc == 0
         out = capsys.readouterr().out
         assert "--only <file> --since HEAD" in out
@@ -302,7 +319,9 @@ class TestExitCodeMapping:
                 )
             return done
 
-        rc = grammar_run.main(["--root", str(root), "--only", "text/index.md"], runner=run)
+        rc = grammar_run.main(
+            ["--root", str(root), "--only", "text/index.md"], runner=run
+        )
         out = capsys.readouterr()
         assert rc == 1
         assert "addresses do not resolve" in out.err

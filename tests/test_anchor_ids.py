@@ -17,7 +17,7 @@ class TestConvertBlockIds:
     def test_blockquote_last_line_converts(self):
         md = "> Первая строка\n>\n> Конец цитаты ^quote_2\n"
         out = convert_block_ids(md)
-        assert "> Конец цитаты <a id=\"quote_2\"></a>" in out
+        assert '> Конец цитаты <a id="quote_2"></a>' in out
         assert "> Первая строка" in out
         assert "^" not in out
 
@@ -51,10 +51,10 @@ class TestConvertBlockIds:
         assert out == 'x <a id="quote_1"></a>\n'
 
     def test_frontmatter_fence_is_untouched(self):
-        md = "---\ntitle: \"T\"\n---\n\n> Цитата ^quote_1\n"
+        md = '---\ntitle: "T"\n---\n\n> Цитата ^quote_1\n'
         out = convert_block_ids(md)
-        assert out.startswith("---\ntitle: \"T\"\n---")
-        assert "> Цитата <a id=\"quote_1\"></a>" in out
+        assert out.startswith('---\ntitle: "T"\n---')
+        assert '> Цитата <a id="quote_1"></a>' in out
 
     def test_id_inside_code_fence_is_untouched(self):
         md = "```\ntext ^quote_1\n```\n"
@@ -79,7 +79,7 @@ class TestConvertBlockIds:
 
     def test_heading_id_respects_frontmatter_and_code_fences(self):
         """Frontmatter and code fences stay verbatim; only the prose heading converts."""
-        md = "---\ntitle: \"T ^quote_9\"\n---\n\n### Цитата 1 ^quote_1\n\n```\n# not ^q\n```\n"
+        md = '---\ntitle: "T ^quote_9"\n---\n\n### Цитата 1 ^quote_1\n\n```\n# not ^q\n```\n'
         out = convert_block_ids(md)
         assert 'title: "T ^quote_9"' in out
         assert "### Цитата 1 {#quote_1}" in out
@@ -90,7 +90,7 @@ class TestConvertBlockIds:
         assert convert_block_ids(md) == md
 
     def test_no_trailing_newline_input(self):
-        assert convert_block_ids("> Цитата ^quote_3") == "> Цитата <a id=\"quote_3\"></a>"
+        assert convert_block_ids("> Цитата ^quote_3") == '> Цитата <a id="quote_3"></a>'
 
     def test_byte_stable_on_repeated_call(self):
         """Converted output has no ids left, so a second call is a no-op."""
@@ -107,16 +107,18 @@ class TestPluginWiring:
             self.file = type("F", (), {"src_uri": file_path, "src_path": file_path})()
 
     def call(self, plugin, markdown, path):
-        return plugin.on_page_markdown(markdown, self.FakePage(path),
-                                      config=None, files=None)
+        return plugin.on_page_markdown(
+            markdown, self.FakePage(path), config=None, files=None
+        )
 
     def make_plugin(self):
         from text_forge.plugin import TextForgePlugin
 
         plugin = TextForgePlugin()
         # config_scheme defaults, as MkDocs would have resolved them
-        plugin.config = {name: opt.default for name, opt in
-                        TextForgePlugin.config_scheme}
+        plugin.config = {
+            name: opt.default for name, opt in TextForgePlugin.config_scheme
+        }
         plugin.config["nobr_emoticons_enabled"] = False
         return plugin
 

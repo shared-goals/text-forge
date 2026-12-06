@@ -17,11 +17,39 @@ from .book_attribution import _surname
 from .livelib import LivelibClient
 
 TRANSLIT = {
-    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "e",
-    "ж": "zh", "з": "z", "и": "i", "й": "y", "к": "k", "л": "l", "м": "m",
-    "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u",
-    "ф": "f", "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "shch",
-    "ъ": "", "ы": "y", "ь": "", "э": "e", "ю": "yu", "я": "ya",
+    "а": "a",
+    "б": "b",
+    "в": "v",
+    "г": "g",
+    "д": "d",
+    "е": "e",
+    "ё": "e",
+    "ж": "zh",
+    "з": "z",
+    "и": "i",
+    "й": "y",
+    "к": "k",
+    "л": "l",
+    "м": "m",
+    "н": "n",
+    "о": "o",
+    "п": "p",
+    "р": "r",
+    "с": "s",
+    "т": "t",
+    "у": "u",
+    "ф": "f",
+    "х": "kh",
+    "ц": "ts",
+    "ч": "ch",
+    "ш": "sh",
+    "щ": "shch",
+    "ъ": "",
+    "ы": "y",
+    "ь": "",
+    "э": "e",
+    "ю": "yu",
+    "я": "ya",
 }
 
 
@@ -60,7 +88,8 @@ def make_slug(title: str, author: str) -> str:
 # mark or whitespace, so a link's target is taken whole and prose text next to it
 # is not swallowed
 LIVELIB_URL_RE = re.compile(
-    r"https?://(?:www\.)?livelib\.ru/(?:book|work|review|quote)/\d+[^)\s\"']*")
+    r"https?://(?:www\.)?livelib\.ru/(?:book|work|review|quote)/\d+[^)\s\"']*"
+)
 
 
 def _book_id(url: str) -> str:
@@ -143,13 +172,14 @@ class _CurationLoader(yaml.SafeLoader):
         seen: set = set()
         for key_node, _ in node.value:
             if not isinstance(key_node, yaml.ScalarNode):
-                continue                     # a map/list key is no id; validation
-            key = str(key_node.value)      # rejects it anyway
+                continue  # a map/list key is no id; validation
+            key = str(key_node.value)  # rejects it anyway
             if key in seen:
                 raise CurationError(
                     f"curation: line {key_node.start_mark.line + 1}: duplicate key "
                     f"{key!r} in one mapping — one key gets one value, merge them; "
-                    f"keys of a curation entry: {', '.join(CURATION_KEYS)}")
+                    f"keys of a curation entry: {', '.join(CURATION_KEYS)}"
+                )
             seen.add(key)
         return mapping
 
@@ -179,17 +209,16 @@ def _curation_int(entry_id: str, key: str, value) -> int:
 def _curation_ids(entry_id: str, key: str, value) -> list[int]:
     if not isinstance(value, list):
         raise _curation_error(
-            entry_id, f"{key} must be a list of edition ids, got", key)
+            entry_id, f"{key} must be a list of edition ids, got", key
+        )
     ids = []
     for member in value:
         # a quoted id arrives as str, a bare one as int; both are ids
         if isinstance(member, bool) or not isinstance(member, (int, str)):
-            raise _curation_error(
-                entry_id, f"{key} must hold edition ids, got", key)
+            raise _curation_error(entry_id, f"{key} must hold edition ids, got", key)
         part = str(member).strip()
         if not part.isdigit():
-            raise _curation_error(
-                entry_id, f"{key} must hold edition ids, got", key)
+            raise _curation_error(entry_id, f"{key} must hold edition ids, got", key)
         ids.append(int(part))
     if not ids:
         raise _curation_error(entry_id, f"{key} names no id", key)
@@ -283,7 +312,8 @@ def load_curation(path) -> dict:
             else:
                 if not isinstance(value, str) or not value.strip():
                     raise _curation_error(
-                        entry_id, f"{field} must be non-empty text", field)
+                        entry_id, f"{field} must be non-empty text", field
+                    )
                 entry[field] = value
         entries[entry_id] = entry
 
@@ -312,10 +342,13 @@ def _work_key(title: str, author: str) -> str:
     return f"{t}|{surname.lower()}"
 
 
-def group_export(books: list[dict], quotes: list[dict], reviews: list[dict],
-                 work_id_by_edition: dict[str, str] | None = None,
-                 curated_merges: dict[str, list[str]] | None = None
-                 ) -> tuple[list[dict], list[dict], dict[str, set]]:
+def group_export(
+    books: list[dict],
+    quotes: list[dict],
+    reviews: list[dict],
+    work_id_by_edition: dict[str, str] | None = None,
+    curated_merges: dict[str, list[str]] | None = None,
+) -> tuple[list[dict], list[dict], dict[str, set]]:
     """Group LiveLib export records into per-book entries.
 
     work_id_by_edition — {edition id: work id} resolved at crawl time (see
@@ -374,19 +407,20 @@ def group_export(books: list[dict], quotes: list[dict], reviews: list[dict],
     # its direction a reading convention): a listed id that already merges INTO
     # another main is a member, not a main — the arrays are one relation per
     # work however they are written
-    curated_raw = {str(k): [str(x) for x in (v or [])]
-                   for k, v in (curated_merges or {}).items()}
+    curated_raw = {
+        str(k): [str(x) for x in (v or [])] for k, v in (curated_merges or {}).items()
+    }
     members = {o for v in curated_raw.values() for o in v}
     curated_merges = {k: v for k, v in curated_raw.items() if k not in members}
     cache_in = {str(k): str(v) for k, v in (work_id_by_edition or {}).items() if v}
     parent: dict[str, str] = {}
-    edge_ids: set[str] = set()             # ids that take part in a join
+    edge_ids: set[str] = set()  # ids that take part in a join
 
     def find(x: str) -> str:
         r = x
         while parent.setdefault(r, r) != r:
             r = parent[r]
-        while parent[x] != r:          # path compression
+        while parent[x] != r:  # path compression
             parent[x], x = r, parent[x]
         return r
 
@@ -397,7 +431,7 @@ def group_export(books: list[dict], quotes: list[dict], reviews: list[dict],
         if not subject or not other or subject == other:
             return
         if subject in cache_in.values() or other in cache_in.values():
-            pass                        # keep lint quiet on the empty branch
+            pass  # keep lint quiet on the empty branch
         ra, rb = find(subject), find(other)
         if ra != rb:
             parent[ra] = rb
@@ -447,6 +481,7 @@ def group_export(books: list[dict], quotes: list[dict], reviews: list[dict],
             subject = named if ("/work/" in url and named in shelf_ids) else url_id
             other = named if subject == url_id else url_id
             edge(subject, other)
+
     # The grouping key of a component: an id that is BOTH a shelf record and a
     # work (livelib reuses one id for both) — livelib's own statement that this
     # entry stands for the whole work — and failing that the subject of the
@@ -456,8 +491,12 @@ def group_export(books: list[dict], quotes: list[dict], reviews: list[dict],
         """Ids livelib itself declares to be works: the resolved work of every
         cached edition, and every /work/<id> a quote or review names (livelib
         files collection records under the work they belong to)."""
-        ids = {w for v in cache.values()
-               for w in (x.strip() for x in str(v).split(",")) if w}
+        ids = {
+            w
+            for v in cache.values()
+            for w in (x.strip() for x in str(v).split(","))
+            if w
+        }
         for rec in list(quotes) + list(reviews):
             ae = rec.get("art_edition") or {}
             if "/work/" in (ae.get("url") or ""):
@@ -526,22 +565,30 @@ def group_export(books: list[dict], quotes: list[dict], reviews: list[dict],
         wid = work_of.get(bid) or (bid if bid in mains else None)
         if not wid and anchor_of.get(find(bid)) in mains:
             wid = anchor_of[find(bid)]
-        entries.append({
-            "book": book,
-            "slug": make_slug(book["title"], book["author"]),
-            "quotes": [],
-            # a curated member's review belongs to the main note even when the
-            # member holds no shelf record of its own
-            "review": reviews_by_book.get(bid)
-                      or next((reviews_by_book[m] for m in curated_merges.get(bid, [])
-                               if reviews_by_book.get(m)), None),
-            # a curated member may hold no shelf record: it still belongs to
-            # the main note's edition set, so its links resolve
-            "_edition_ids": {bid, *curated_merges.get(bid, [])},
-            "_work_id": str(wid) if wid else None,
-            "_anchor": anchor_of.get(find(bid)) if find(bid) != bid else None,
-            "_main": bid in curated_merges,
-        })
+        entries.append(
+            {
+                "book": book,
+                "slug": make_slug(book["title"], book["author"]),
+                "quotes": [],
+                # a curated member's review belongs to the main note even when the
+                # member holds no shelf record of its own
+                "review": reviews_by_book.get(bid)
+                or next(
+                    (
+                        reviews_by_book[m]
+                        for m in curated_merges.get(bid, [])
+                        if reviews_by_book.get(m)
+                    ),
+                    None,
+                ),
+                # a curated member may hold no shelf record: it still belongs to
+                # the main note's edition set, so its links resolve
+                "_edition_ids": {bid, *curated_merges.get(bid, [])},
+                "_work_id": str(wid) if wid else None,
+                "_anchor": anchor_of.get(find(bid)) if find(bid) != bid else None,
+                "_main": bid in curated_merges,
+            }
+        )
 
     # Merge shelf entries that are different editions of one work, or that a
     # curated `merges` array joins: primary = the note's own shelf record (what
@@ -552,7 +599,9 @@ def group_export(books: list[dict], quotes: list[dict], reviews: list[dict],
     merged: dict[str, list[dict]] = {}
     for e in entries:
         wid = e.get("_work_id") or e.get("_anchor")
-        key = f"work:{wid}" if wid else _work_key(e["book"]["title"], e["book"]["author"])
+        key = (
+            f"work:{wid}" if wid else _work_key(e["book"]["title"], e["book"]["author"])
+        )
         merged.setdefault(key, []).append(e)
     final = []
     for group in merged.values():
@@ -560,12 +609,22 @@ def group_export(books: list[dict], quotes: list[dict], reviews: list[dict],
         # whose own relation keyed the group, or the main of a curated merge;
         # failing that, the review holder, then the most quoted
         keys = {str(e.get("_work_id") or e.get("_anchor")) for e in group}
-        primary = next((e for e in group
-                       if e["_main"] or str(_book_id(e["book"]["book_url"])) in keys),
-                       None) \
-            or next((e for e in group if e["review"]), None) \
-            or (max(group, key=lambda e: len(e["quotes"]))
-                if len(group) > 1 else group[0])
+        primary = (
+            next(
+                (
+                    e
+                    for e in group
+                    if e["_main"] or str(_book_id(e["book"]["book_url"])) in keys
+                ),
+                None,
+            )
+            or next((e for e in group if e["review"]), None)
+            or (
+                max(group, key=lambda e: len(e["quotes"]))
+                if len(group) > 1
+                else group[0]
+            )
+        )
         for e in group:
             e.pop("_main", None)
         for other in group:
@@ -573,7 +632,9 @@ def group_export(books: list[dict], quotes: list[dict], reviews: list[dict],
                 primary["_edition_ids"] |= other["_edition_ids"]
                 primary["quotes"].extend(other["quotes"])
                 primary["review"] = primary["review"] or other["review"]
-                primary["book"].setdefault("_extra_urls", []).append(other["book"]["book_url"])
+                primary["book"].setdefault("_extra_urls", []).append(
+                    other["book"]["book_url"]
+                )
         final.append(primary)
     # a curated member with no shelf record has no entry of its own: its url
     # still belongs to the main note's edition set, so its links resolve and
@@ -617,14 +678,18 @@ def group_export(books: list[dict], quotes: list[dict], reviews: list[dict],
         qid = _book_id(ae["url"])
         target = next((e for e in final if qid in e["_edition_ids"]), None)
         if target is None:
-            target = by_work_id.get(_work_id(ae["url"])
-                                    or str(ae.get("id") or "")
-                                    or work_of.get(qid, ""))
+            target = by_work_id.get(
+                _work_id(ae["url"]) or str(ae.get("id") or "") or work_of.get(qid, "")
+            )
         if target is None:
             target = by_work_id.get(work_of.get(qid, ""))
         if target is None:
-            target = by_work.get(_work_key(q["art_edition"]["title"],
-                                           (q["art_edition"].get("authors") or [{}])[0].get("full_name", "")))
+            target = by_work.get(
+                _work_key(
+                    q["art_edition"]["title"],
+                    (q["art_edition"].get("authors") or [{}])[0].get("full_name", ""),
+                )
+            )
         if target is None:
             own_entries.append(q)
         else:
@@ -663,9 +728,7 @@ def _strip_html(text: str) -> str:
     before the tag strip — a review's outgoing link must survive the import
     (real case: review 6413194 links back to a WTD chapter).
     """
-    text = re.sub(
-        r'<a [^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', r"[\2](\1)", text
-    )
+    text = re.sub(r'<a [^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', r"[\2](\1)", text)
     text = re.sub(r"<br\s*/?>", "\n\n", text)
     text = re.sub(r"</p>\s*<p[^>]*>", "\n\n", text)
     text = re.sub(r"<[^>]+>", "", text)
@@ -690,14 +753,18 @@ def render_note(entry: dict) -> str:
     fm = [
         "---",
         # always double-quoted: bare scalars with ':' break Obsidian Bases YAML
-        f'title: {json.dumps(book["title"], ensure_ascii=False)}',
+        f"title: {json.dumps(book['title'], ensure_ascii=False)}",
     ]
     if _author_valid(book.get("author") or ""):
         author = book["author"].strip()
         # quote when the value carries YAML-hostile characters (trailing
         # spaces come straight from the LiveLib export)
-        if (author != book["author"] or ":" in author or "#" in author
-                or (author and author[0] in "!&*?|>%@`{}[]>,\"'")):
+        if (
+            author != book["author"]
+            or ":" in author
+            or "#" in author
+            or (author and author[0] in "!&*?|>%@`{}[]>,\"'")
+        ):
             author = json.dumps(author, ensure_ascii=False)
         fm.append(f"author: {author}")
     fm += [
@@ -705,12 +772,12 @@ def render_note(entry: dict) -> str:
         "  - book",
     ]
     if book.get("my_mark") is not None:
-        fm.append(f'my_mark: {book["my_mark"]}')
+        fm.append(f"my_mark: {book['my_mark']}")
     # status is always written; books outside any shelf list get 'none'
-    fm.append(f'status: {book.get("status") or "none"}')
+    fm.append(f"status: {book.get('status') or 'none'}")
     if book.get("important"):
         fm.append("important: true")
-        fm.append(f'weight: {book["weight"]}')
+        fm.append(f"weight: {book['weight']}")
     # declare the note's own page only when the export url carries one: an
     # id-less value would manufacture a link to nothing
     book_page = _book_id(book["book_url"])
@@ -754,7 +821,10 @@ def render_note(entry: dict) -> str:
 
     for n, q in enumerate(entry["quotes"], start=1):
         meta = q.get("quote") or {}
-        qid = meta.get("quote_id") or (meta.get("url") or "").split("/quote/")[-1].split("-")[0]
+        qid = (
+            meta.get("quote_id")
+            or (meta.get("url") or "").split("/quote/")[-1].split("-")[0]
+        )
         qurl = f"/quote/{qid}" if str(qid).isdigit() else None
         # the quote opens under its own header, which carries the block id: the
         # site renders `#quote_N` as the section's permalink, which is the anchor
@@ -782,7 +852,7 @@ def _load_cache(cache_path) -> dict:
         return {}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):        # unreadable or not JSON: no record
+    except (OSError, ValueError):  # unreadable or not JSON: no record
         return {}
     return data if isinstance(data, dict) else {}
 
@@ -793,7 +863,8 @@ def _store_cache(cache_path, cache) -> None:
         pathlib.Path(cache_path).parent.mkdir(parents=True, exist_ok=True)
         pathlib.Path(cache_path).write_text(
             json.dumps(cache, ensure_ascii=False, indent=1, sort_keys=True),
-            encoding="utf-8")
+            encoding="utf-8",
+        )
 
 
 def _cached_lookup(cache, key, is_answer, fetch):
@@ -816,12 +887,12 @@ def _cached_lookup(cache, key, is_answer, fetch):
     """
     key = str(key)
     if is_answer(cache.get(key)):
-        return cache[key]                       # the record IS the answer
+        return cache[key]  # the record IS the answer
     try:
         got = fetch()
-    except Exception:                           # noqa: BLE001 - a miss, not a crash
+    except Exception:  # noqa: BLE001 - a miss, not a crash
         return None
-    if got is None:                             # nothing to record
+    if got is None:  # nothing to record
         return None
     cache[key] = got
     return cache[key]
@@ -838,6 +909,7 @@ def resolve_edition_cached(book_id: str, *, cache_path=None, client=None) -> dic
     """
     if client is None:
         from .livelib import LivelibClient
+
         client = LivelibClient()
     key = str(book_id)
     cache = _load_cache(cache_path)
@@ -848,14 +920,15 @@ def resolve_edition_cached(book_id: str, *, cache_path=None, client=None) -> dic
 
     def fetch():
         got = client.edition_meta(key) or {}
-        return {**got,
-                "source": "api" if got.get("title") or got.get("author") else "none"}
+        return {
+            **got,
+            "source": "api" if got.get("title") or got.get("author") else "none",
+        }
 
     rec = _cached_lookup(cache, key, has_answer, fetch)
     if rec is not None:
         _store_cache(cache_path, cache)
     return {"title": "", "author": "", **(rec or {})}
-
 
 
 def resolve_works_cached(ids, *, cache_path=None, client=None, titles=None, fetch=None):
@@ -914,8 +987,12 @@ def resolve_works_cached(ids, *, cache_path=None, client=None, titles=None, fetc
 
     for item in ids:
         key = _key_of(item)
-        rec = _cached_lookup(cache, key, has_answer,
-                             lambda i=item: fetch(client, _key_of(i), _title_of(i, titles)))
+        rec = _cached_lookup(
+            cache,
+            key,
+            has_answer,
+            lambda i=item: fetch(client, _key_of(i), _title_of(i, titles)),
+        )
         if rec is not None:
             fetched = True
         out[key] = (rec or {}).get("work_id")
@@ -949,17 +1026,28 @@ def _text_book_ids(text_dir) -> list[str]:
     out: list[str] = []
     seen = set()
     for chapter in sorted(pathlib.Path(text_dir).glob("*.md")):
-        for m in re.finditer(r"livelib\.ru/(?:book|work)/(\d+)",
-                            chapter.read_text(encoding="utf-8")):
+        for m in re.finditer(
+            r"livelib\.ru/(?:book|work)/(\d+)", chapter.read_text(encoding="utf-8")
+        ):
             if m.group(1) not in seen:
                 seen.add(m.group(1))
                 out.append(m.group(1))
     return out
 
 
-def build_books(books_path, quotes_path, reviews_path, out_dir, *, curation_path=None,
-                text_dir=None, editions_cache_path=None, works_cache_path=None,
-                work_id_by_edition=None, fetch=None) -> dict:
+def build_books(
+    books_path,
+    quotes_path,
+    reviews_path,
+    out_dir,
+    *,
+    curation_path=None,
+    text_dir=None,
+    editions_cache_path=None,
+    works_cache_path=None,
+    work_id_by_edition=None,
+    fetch=None,
+) -> dict:
     """Build books/<slug>.md notes from LiveLib export JSON files.
 
     curation_path — the ONE curation file (books_curation.yml by default, or a
@@ -988,21 +1076,35 @@ def build_books(books_path, quotes_path, reviews_path, out_dir, *, curation_path
     reviews = load(reviews_path)
 
     # a caller may hand in an already-built curation mapping instead of a path
-    cur = (curation_path if isinstance(curation_path, dict)
-           else load_curation(curation_path) if curation_path is not None else {})
+    cur = (
+        curation_path
+        if isinstance(curation_path, dict)
+        else load_curation(curation_path)
+        if curation_path is not None
+        else {}
+    )
     entries_cur = dict(cur.get("books") or {})
-    ov_by_id = {bid: v.get("author") for bid, v in entries_cur.items() if v.get("author")}
-    book_ov = {bid: {k: v[k] for k in ("status", "my_mark") if v.get(k) is not None}
-               for bid, v in entries_cur.items()}
+    ov_by_id = {
+        bid: v.get("author") for bid, v in entries_cur.items() if v.get("author")
+    }
+    book_ov = {
+        bid: {k: v[k] for k in ("status", "my_mark") if v.get(k) is not None}
+        for bid, v in entries_cur.items()
+    }
     book_ov = {bid: v for bid, v in book_ov.items() if v}
-    important = {bid: v["weight"] for bid, v in entries_cur.items() if v.get("weight") is not None}
+    important = {
+        bid: v["weight"]
+        for bid, v in entries_cur.items()
+        if v.get("weight") is not None
+    }
     # per-book merges: `"merges": [other edition id]` on a books entry says the
     # other edition's quotes/review belong to THIS note
     curated_merges: dict[str, list[str]] = {}
     for bid, ent in entries_cur.items():
         if ent.get("merges"):
             curated_merges.setdefault(str(bid), []).extend(
-                str(x) for x in ent["merges"])
+                str(x) for x in ent["merges"]
+            )
     # reference notes: works the TEXTS cite that no shelf holds and no
     # quote/review record names — the edition card JSON (/art-editions/{id})
     # supplies title and author, cached beside the export so a rebuild stays
@@ -1011,29 +1113,44 @@ def build_books(books_path, quotes_path, reviews_path, out_dir, *, curation_path
     ref_warnings: list[str] = []
     if text_dir is not None:
         known = {_book_id(b["book_url"]) for b in books}
-        known |= {str((rec.get("art_edition") or {}).get("id") or "")
-                  for rec in list(quotes) + list(reviews)}
-        known |= {_book_id((rec.get("art_edition") or {}).get("url") or "")
-                  for rec in list(quotes) + list(reviews)}
+        known |= {
+            str((rec.get("art_edition") or {}).get("id") or "")
+            for rec in list(quotes) + list(reviews)
+        }
+        known |= {
+            _book_id((rec.get("art_edition") or {}).get("url") or "")
+            for rec in list(quotes) + list(reviews)
+        }
         known |= set(curated_merges) | {o for v in curated_merges.values() for o in v}
         extra: list[dict] = []
         for bid in _text_book_ids(text_dir):
             if bid in known:
                 continue
-            got = resolve_edition_cached(bid, cache_path=editions_cache_path,
-                                        client=LivelibClient(fetch=fetch)
-                                        if fetch is not None else None)
+            got = resolve_edition_cached(
+                bid,
+                cache_path=editions_cache_path,
+                client=LivelibClient(fetch=fetch) if fetch is not None else None,
+            )
             if not (got.get("title") or got.get("author")):
                 # nothing to make a note from: the link stays unresolved and the
                 # validator reports it, instead of a note with an invented title
                 ref_warnings.append(bid)
                 continue
-            extra.append({"id": bid, "title": got["title"],
-                         "book": {"book_url": f"https://www.livelib.ru/book/{bid}",
-                                 "title": got["title"], "author": got["author"],
-                                 # a work the text quotes from is read, whatever
-                                 # the shelves say about it
-                                 "status": "read", "my_mark": None}})
+            extra.append(
+                {
+                    "id": bid,
+                    "title": got["title"],
+                    "book": {
+                        "book_url": f"https://www.livelib.ru/book/{bid}",
+                        "title": got["title"],
+                        "author": got["author"],
+                        # a work the text quotes from is read, whatever
+                        # the shelves say about it
+                        "status": "read",
+                        "my_mark": None,
+                    },
+                }
+            )
         for rec in extra:
             if rec["id"] in book_ov:
                 rec["book"].update(book_ov[rec["id"]])
@@ -1044,10 +1161,13 @@ def build_books(books_path, quotes_path, reviews_path, out_dir, *, curation_path
         # the work relation of a derived edition is resolved with the rest: it is
         # what groups the edition into a sibling note instead of leaving it alone
         if extra:
-            resolved_extra = resolve_works_cached(extra, cache_path=works_cache_path,
-                                                 fetch=fetch)
-            work_id_by_edition = {**{k: v for k, v in resolved_extra.items() if v},
-                                 **(work_id_by_edition or {})}
+            resolved_extra = resolve_works_cached(
+                extra, cache_path=works_cache_path, fetch=fetch
+            )
+            work_id_by_edition = {
+                **{k: v for k, v in resolved_extra.items() if v},
+                **(work_id_by_edition or {}),
+            }
     # the work relation, resolved once per SHELF edition from the edition pages'
     # «Содержание» (resolve_works_cached, which reads the contents itself and
     # keeps works-cache.json). The cache lives beside the export (default:
@@ -1060,7 +1180,9 @@ def build_books(books_path, quotes_path, reviews_path, out_dir, *, curation_path
     # content (title, author, quotes) never depends on the fetch, only which
     # extra edition line it declares.
     if works_cache_path is None and editions_cache_path is not None:
-        works_cache_path = pathlib.Path(editions_cache_path).with_name("works-cache.json")
+        works_cache_path = pathlib.Path(editions_cache_path).with_name(
+            "works-cache.json"
+        )
     book_editions: dict[str, set] = {}
     for b in books:
         bid = _book_id(b["book_url"])
@@ -1068,16 +1190,22 @@ def build_books(books_path, quotes_path, reviews_path, out_dir, *, curation_path
             book_editions.setdefault(bid, set()).add(bid)
     for q in quotes:
         book_editions.setdefault(_book_id(q["art_edition"]["url"]), set()).add(
-            str(q["art_edition"].get("id") or "") or _book_id(q["art_edition"]["url"]))
+            str(q["art_edition"].get("id") or "") or _book_id(q["art_edition"]["url"])
+        )
     for r in reviews:
         book_editions.setdefault(_book_id(r["art_edition"]["url"]), set()).add(
-            str(r["art_edition"].get("id") or "") or _book_id(r["art_edition"]["url"]))
+            str(r["art_edition"].get("id") or "") or _book_id(r["art_edition"]["url"])
+        )
     resolved: dict[str, str | None] = {}
     if works_cache_path is not None:
         resolved = resolve_works_cached(
-            [{"id": _book_id(b["book_url"]), "title": b.get("title") or ""}
-             for b in books],
-            cache_path=works_cache_path, fetch=fetch)
+            [
+                {"id": _book_id(b["book_url"]), "title": b.get("title") or ""}
+                for b in books
+            ],
+            cache_path=works_cache_path,
+            fetch=fetch,
+        )
     work_id_by_edition = {**(resolved or {}), **(work_id_by_edition or {})}
     work_id_by_edition = {k: v for k, v in work_id_by_edition.items() if v}
     # statuses pass through as LiveLib names; the export's synthetic marker means "no shelf"
@@ -1097,22 +1225,30 @@ def build_books(books_path, quotes_path, reviews_path, out_dir, *, curation_path
     for q in quotes:
         qid = _book_id(q["art_edition"]["url"])
         if qid in ov_by_id:
-            q["art_edition"]["authors"] = [{"full_name": a} for a in ov_by_id[qid].split(", ")]
+            q["art_edition"]["authors"] = [
+                {"full_name": a} for a in ov_by_id[qid].split(", ")
+            ]
     # a curated MAIN may hold no shelf record (the id lives only in the texts
     # or as an own-note): the note must still exist and key by the main id, so
     # its card (title/author) is resolved the same way a reference book's is
     for main in list(curated_merges):
         if any(_book_id(b["book_url"]) == main for b in books):
             continue
-        got = resolve_edition_cached(main, cache_path=editions_cache_path,
-                                     client=LivelibClient(fetch=fetch)
-                                     if fetch is not None else None)
+        got = resolve_edition_cached(
+            main,
+            cache_path=editions_cache_path,
+            client=LivelibClient(fetch=fetch) if fetch is not None else None,
+        )
         if not (got.get("title") or got.get("author")):
             ref_warnings.append(f"curated main {main} unresolvable")
             continue
-        b = {"book_url": f"https://www.livelib.ru/book/{main}",
-             "title": got["title"], "author": got.get("author") or "",
-             "status": None, "my_mark": None}
+        b = {
+            "book_url": f"https://www.livelib.ru/book/{main}",
+            "title": got["title"],
+            "author": got.get("author") or "",
+            "status": None,
+            "my_mark": None,
+        }
         if main in book_ov:
             b.update(book_ov[main])
         if main in important:
@@ -1120,9 +1256,9 @@ def build_books(books_path, quotes_path, reviews_path, out_dir, *, curation_path
             b["weight"] = important[main]
         books.append(b)
 
-    entries, own_quotes, _note_editions = group_export(books, quotes, reviews,
-                                                     work_id_by_edition,
-                                                     curated_merges)
+    entries, own_quotes, _note_editions = group_export(
+        books, quotes, reviews, work_id_by_edition, curated_merges
+    )
     # a curated author is the human's word against livelib's: it wins over what
     # the record carried, everywhere that id appears
     for b in books:
@@ -1132,7 +1268,9 @@ def build_books(books_path, quotes_path, reviews_path, out_dir, *, curation_path
     for q in quotes:
         qid = _book_id(q["art_edition"]["url"])
         if qid in ov_by_id:
-            q["art_edition"]["authors"] = [{"full_name": a} for a in ov_by_id[qid].split(", ")]
+            q["art_edition"]["authors"] = [
+                {"full_name": a} for a in ov_by_id[qid].split(", ")
+            ]
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
 
@@ -1140,7 +1278,9 @@ def build_books(books_path, quotes_path, reviews_path, out_dir, *, curation_path
     by_work_own: dict[str, list[dict]] = {}
     for q in own_quotes:
         ae = q["art_edition"]
-        key = _work_key(ae["title"], (ae.get("authors") or [{}])[0].get("full_name", ""))
+        key = _work_key(
+            ae["title"], (ae.get("authors") or [{}])[0].get("full_name", "")
+        )
         by_work_own.setdefault(key, []).append(q)
     own_notes = 0
     for qs in by_work_own.values():
@@ -1150,7 +1290,8 @@ def build_books(books_path, quotes_path, reviews_path, out_dir, *, curation_path
             "book_url": "https://www.livelib.ru" + ae["url"],
             "title": ae["title"],
             "author": author,
-            "status": None, "my_mark": None,
+            "status": None,
+            "my_mark": None,
         }
         bid = _book_id(book["book_url"])
         if bid in book_ov:
@@ -1159,19 +1300,30 @@ def build_books(books_path, quotes_path, reviews_path, out_dir, *, curation_path
         if w is not None:
             book["important"] = True
             book["weight"] = w
-        entries.append({
-            "book": book,
-            "slug": make_slug(ae["title"], author or "unknown"),
-            "quotes": sorted(qs, key=lambda q: q["created_at"]),
-            "review": None,
-            # the editions this work is held in, as the records name them: the
-            # ids of the quotes made from it (their urls may differ from the
-            # record the note was keyed by — another print, another set)
-            "_extra_urls": sorted(({f"https://www.livelib.ru/book/{i}"
-                                   for q in qs
-                                   for i in book_editions.get(_book_id(q["art_edition"]["url"]), {bid})
-                                   if i}) - {book["book_url"]}),
-        })
+        entries.append(
+            {
+                "book": book,
+                "slug": make_slug(ae["title"], author or "unknown"),
+                "quotes": sorted(qs, key=lambda q: q["created_at"]),
+                "review": None,
+                # the editions this work is held in, as the records name them: the
+                # ids of the quotes made from it (their urls may differ from the
+                # record the note was keyed by — another print, another set)
+                "_extra_urls": sorted(
+                    (
+                        {
+                            f"https://www.livelib.ru/book/{i}"
+                            for q in qs
+                            for i in book_editions.get(
+                                _book_id(q["art_edition"]["url"]), {bid}
+                            )
+                            if i
+                        }
+                    )
+                    - {book["book_url"]}
+                ),
+            }
+        )
         own_notes += 1
 
     # (a derived edition's urls are already the short canonical form: the id the
@@ -1188,10 +1340,17 @@ def build_books(books_path, quotes_path, reviews_path, out_dir, *, curation_path
             continue
         for e in group:
             slug_words = set(e["slug"].split("-"))
-            ext_words = "-".join(w for w in translit(e["book"]["title"]).split()
-                                 if w and w not in slug_words)
+            ext_words = "-".join(
+                w
+                for w in translit(e["book"]["title"]).split()
+                if w and w not in slug_words
+            )
             extended = f"{e['slug']}-{ext_words}" if ext_words else e["slug"]
-            e["slug"] = extended if extended not in used else f"{e['slug']}-{_book_id(e['book']['book_url'])}"
+            e["slug"] = (
+                extended
+                if extended not in used
+                else f"{e['slug']}-{_book_id(e['book']['book_url'])}"
+            )
             used.add(e["slug"])
 
     for e in entries:
@@ -1206,7 +1365,9 @@ def build_books(books_path, quotes_path, reviews_path, out_dir, *, curation_path
         e["quotes"] = uniq
         (out / f"{e['slug']}.md").write_text(render_note(e), encoding="utf-8")
 
-    placed = sum(len(e["quotes"]) for e in entries) + sum(len(qs) for qs in by_work_own.values())
+    placed = sum(len(e["quotes"]) for e in entries) + sum(
+        len(qs) for qs in by_work_own.values()
+    )
 
     # link mappings land here: the mapping is derived from what the built notes
     # actually declare (a slug that collision handling renamed is followed to its
@@ -1224,7 +1385,7 @@ def build_books(books_path, quotes_path, reviews_path, out_dir, *, curation_path
         book_id = _book_id(e["book"]["book_url"])
         if book_id:
             add_link(e["book"]["book_url"], e["slug"])
-        for u in (e["book"].get("_extra_urls") or []):
+        for u in e["book"].get("_extra_urls") or []:
             add_link(u, e["slug"])
         if e["review"]:
             rid = _review_id(e["review"]["url"])
@@ -1238,11 +1399,12 @@ def build_books(books_path, quotes_path, reviews_path, out_dir, *, curation_path
         "own_notes": own_notes,
         # quote urls, not book urls: a human follows the quote to see what
         # produced the own note (the book itself may not exist as a record)
-        "own_note_urls": sorted("https://www.livelib.ru/quote/" + str(q["id"])
-                                for e in entries
-                                if e["book"]["book_url"] not in
-                                {b["book_url"] for b in books}
-                                for q in e["quotes"]),
+        "own_note_urls": sorted(
+            "https://www.livelib.ru/quote/" + str(q["id"])
+            for e in entries
+            if e["book"]["book_url"] not in {b["book_url"] for b in books}
+            for q in e["quotes"]
+        ),
         "unresolved_reference_books": ref_warnings,
         "work_ids": dict(work_id_by_edition),
         "link_map": link_map,
@@ -1267,6 +1429,7 @@ def _note_slug_of(target: str) -> str:
 def _note_index(books_dir) -> dict:
     """Map every livelib id mentioned in note-books -> note path."""
     import re as _re
+
     index = {}
     for note in sorted(pathlib.Path(books_dir).glob("*.md")):
         text = note.read_text(encoding="utf-8")
@@ -1307,16 +1470,22 @@ def livelib_outside_books(root) -> list[dict]:
     out: list[dict] = []
     for chapter in sorted(text_dir.glob("*.md")):
         in_code = False
-        for lineno, line in enumerate(chapter.read_text(encoding="utf-8").split("\n"),
-                                    start=1):
+        for lineno, line in enumerate(
+            chapter.read_text(encoding="utf-8").split("\n"), start=1
+        ):
             if line.lstrip().startswith(("```", "~~~")):
                 in_code = not in_code
                 continue
             if in_code:
                 continue
             for m in LIVELIB_URL_RE.finditer(line):
-                out.append({"file": chapter.name, "line": lineno,
-                          "url": m.group(0).rstrip(".,;")})
+                out.append(
+                    {
+                        "file": chapter.name,
+                        "line": lineno,
+                        "url": m.group(0).rstrip(".,;"),
+                    }
+                )
     out.sort(key=lambda f: (f["file"], f["line"]))
     return out
 
@@ -1350,7 +1519,8 @@ def validate_text_links(text_dir, books_dir, link_mappings_path=None) -> dict:
     # only (https + www), as before: an http/without-www url is not a reference a
     # reader follows and not a note's own attribution either.
     livelib_ref = re.compile(
-        r"https://www\.livelib\.ru/(book|work|review|quote)/(\d+)[^)\s\"']*")
+        r"https://www\.livelib\.ru/(book|work|review|quote)/(\d+)[^)\s\"']*"
+    )
 
     index = _note_index(books_dir)
     mappings = _curation_section(link_mappings_path, "links") or {}
@@ -1371,8 +1541,11 @@ def validate_text_links(text_dir, books_dir, link_mappings_path=None) -> dict:
             norm_key[key] = target
     # the slugs the notes actually are: a local target names its note by slug, so
     # the note-file set IS that resolution (no second index of the corpus needed)
-    slugs = {note.stem for note in pathlib.Path(books_dir).glob("*.md")} \
-        if pathlib.Path(books_dir).is_dir() else set()
+    slugs = (
+        {note.stem for note in pathlib.Path(books_dir).glob("*.md")}
+        if pathlib.Path(books_dir).is_dir()
+        else set()
+    )
 
     total, resolved, unresolved = 0, 0, []
     for chapter in sorted(pathlib.Path(text_dir).glob("*.md")):
@@ -1384,7 +1557,7 @@ def validate_text_links(text_dir, books_dir, link_mappings_path=None) -> dict:
                 continue
             total += 1
             url = m.group(0).rstrip(".,;")
-            kind, rid = m.group(1), m.group(2)          # (kind, id)
+            kind, rid = m.group(1), m.group(2)  # (kind, id)
             if rid in index or url in norm_url or (kind, rid) in norm_key:
                 resolved += 1
             else:
@@ -1397,8 +1570,12 @@ def validate_text_links(text_dir, books_dir, link_mappings_path=None) -> dict:
                 resolved += 1
             else:
                 unresolved.append({"url": m.group(0), "file": chapter.name})
-    return {"total": total, "resolved": resolved, "unresolved": unresolved,
-            "livelib_outside_books": livelib_outside_books(text_dir)}
+    return {
+        "total": total,
+        "resolved": resolved,
+        "unresolved": unresolved,
+        "livelib_outside_books": livelib_outside_books(text_dir),
+    }
 
 
 # ------------------------------------------------------------------ p3-references

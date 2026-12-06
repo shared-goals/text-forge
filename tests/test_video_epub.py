@@ -81,8 +81,16 @@ class TestNormalize:
 
 def run_epub(mkdocs_yml: Path, build_dir: Path) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, "-m", "text_forge.cli", "epub",
-         "--config", str(mkdocs_yml), "--build-dir", str(build_dir)],
+        [
+            sys.executable,
+            "-m",
+            "text_forge.cli",
+            "epub",
+            "--config",
+            str(mkdocs_yml),
+            "--build-dir",
+            str(build_dir),
+        ],
         capture_output=True,
         text=True,
         check=False,
@@ -113,8 +121,9 @@ class TestEpubPipeline:
         project = tmp_path / "broken"
         mkdocs_yml = write_project(project, "# Глава\n\nТекст.\n")
 
-        def write_broken_epub(markdown_path, metadata_path, css_path, cover_path,
-                              output_path, docs_dir):
+        def write_broken_epub(
+            markdown_path, metadata_path, css_path, cover_path, output_path, docs_dir
+        ):
             with zipfile.ZipFile(output_path, "w") as epub:
                 epub.writestr("mimetype", "application/epub+zip")
                 epub.writestr(

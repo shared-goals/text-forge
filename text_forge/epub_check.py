@@ -35,7 +35,7 @@ def _excerpt(data: bytes, line: int, column: int = 0) -> str:
         return raw
     # keep the offending column visible: centre a window on it
     start = max(0, column - EXCERPT_WIDTH // 2)
-    return raw[start:start + EXCERPT_WIDTH]
+    return raw[start : start + EXCERPT_WIDTH]
 
 
 def validate_epub(path: Path) -> None:
