@@ -1,0 +1,10 @@
+site_name: Custom Text
+site_url: https://custom.example.org/
+docs_dir: text
+site_dir: public
+nav:
+  - 'Chapter one': one.md
+  - index.md
+plugins:
+  - search:
+      separator: '[\s\-]+'

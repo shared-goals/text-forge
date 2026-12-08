@@ -1,0 +1,131 @@
+# Reusable publishing workflow for text-forge content repositories.
+#
+# Content repos call this through a generated facade workflow:
+#
+#   jobs:
+#     publish:
+#       uses: shared-goals/text-forge/.github/workflows/publish.yml@v1
+#       with:
+#         docs_dir: text
+#
+# The `@v1` tag is the support contract: content repos may follow `@main` while
+# they are the only consumer, but a facade should pin the major ref so a breaking
+# change in this workflow cannot silently break a downstream site.
+#
+# Inputs mirror the composite action in `action.yml` (keep both lists in sync).
+name: publish
+
+# NOTE on quoting: only `on:` is quoted. PyYAML implements YAML 1.1, where that
+# plain scalar resolves to the boolean `True`; quoting keeps the file readable by
+# YAML 1.1 loaders (what the tests in tests/ use). GitHub's own parser accepts
+# either spelling, and `uses:` is quoted nowhere — a job/step `uses:` value is an
+# action ref, and quoting keys there only adds noise.
+'on':
+  workflow_call:
+    inputs:
+      mkdocs_config:
+        description: Path to mkdocs.yml
+        type: string
+        required: false
+        default: mkdocs.yml
+      docs_dir:
+        description: MkDocs docs_dir (where markdown lives)
+        type: string
+        required: false
+        default: text
+      site_dir:
+        description: Output directory for the MkDocs site
+        type: string
+        required: false
+        default: public
+      build_dir:
+        description: Build artifacts directory
+        type: string
+        required: false
+        default: build
+      cover_image:
+        description: Optional cover image path (relative to the content repo)
+        type: string
+        required: false
+        default: ''
+      strict:
+        description: Run mkdocs build with --strict
+        type: string
+        required: false
+        default: 'true'
+    outputs:
+      page_url:
+        description: URL of the deployed GitHub Pages site (empty when not deployed)
+        value: ${{ jobs.build.outputs.page_url }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    outputs:
+      page_url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      # Full history: revision dates and committers come from git metadata.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # The text-forge composite action: EPUB + MkDocs site + artifacts.
+      - uses: shared-goals/text-forge@main
+        with:
+          mkdocs_config: ${{ inputs.mkdocs_config }}
+          docs_dir: ${{ inputs.docs_dir }}
+          site_dir: ${{ inputs.site_dir }}
+          build_dir: ${{ inputs.build_dir }}
+          cover_image: ${{ inputs.cover_image }}
+          strict: ${{ inputs.strict }}
+
+      # Verification artifact: available from every branch run.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site-public
+          path: ${{ inputs.site_dir }}
+
+      # Deploy only from the repository's own default branch, so test branches
+      # can build without overwriting production Pages (branch-agnostic: no
+      # hardcoded branch name anywhere in this file).
+      - name: Deploy gate
+        id: gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          default="${{ github.event.repository.default_branch }}"
+          if [ -z "$default" ]; then
+            # workflow_call from a non-push event carries no repository context;
+            # fall back to the dispatching ref so manual runs still deploy.
+            default="${GITHUB_REF_NAME}"
+          fi
+          echo "default_branch=$default" >> "$GITHUB_OUTPUT"
+          echo "Deploying from '$default' (current ref '$GITHUB_REF')."
+
+      - if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        uses: actions/configure-pages@v6
+
+      - if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ inputs.site_dir }}
+
+      - if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        uses: actions/deploy-pages@v5
+        id: deploy
+
+      - name: Published site URL
+        if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="${{ steps.deploy.outputs.page_url }}"
+          if [ -z "$url" ]; then
+            url="${{ github.event.repository.homepage }}"
+          fi
+          echo "Published: $url"
+          echo "Published: $url" >> "$GITHUB_STEP_SUMMARY"

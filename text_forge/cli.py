@@ -128,6 +128,56 @@ def build(
 
 
 @main.command()
+@click.option(
+    "--dir",
+    "directory",
+    type=click.Path(file_okay=False, path_type=Path),
+    default=".",
+    help="Target repo root (default: current directory)",
+)
+@click.option(
+    "--apply/--dry-run",
+    "apply",
+    default=False,
+    help="Write the files (default: dry run, nothing is written)",
+)
+@click.option(
+    "--docs-dir",
+    default="text",
+    show_default=True,
+    help="MkDocs docs_dir of the target repo (markdown lives there)",
+)
+@click.option(
+    "--config",
+    "config_name",
+    default="mkdocs.yml",
+    show_default=True,
+    help="mkdocs config file name in the target repo",
+)
+def install(directory: Path, apply: bool, docs_dir: str, config_name: str) -> None:
+    """Set up a content repo: Pages workflow, Makefile block, mkdocs seed.
+
+    Dry run by default; pass --apply to write. Generated files are overwritten on
+    every --apply, seed files are written only when missing, and the text under
+    --docs-dir is never touched.
+    """
+    from text_forge.install import install_repo
+
+    try:
+        report = install_repo(
+            Path(directory).resolve(),
+            apply=apply,
+            docs_dir=docs_dir,
+            config_name=config_name,
+        )
+    except (FileNotFoundError, OSError) as exc:
+        click.echo(f"\n\u2717 Failed: {exc}", err=True)
+        sys.exit(1)
+
+    click.echo(report.render())
+
+
+@main.command()
 def info():
     """Show text-forge version and configuration."""
     import sys
