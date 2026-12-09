@@ -32,6 +32,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 import argparse
+import shutil
 from collections.abc import Sequence
 
 from rich.text import Text
@@ -40,6 +41,38 @@ from text_forge import console
 
 EXIT_USAGE = 2
 PI = os.environ.get("PI", "pi")
+
+# Grammar (`make grammar`) is a requested feature, so a missing pi binary is an
+# onboarding moment, not a traceback: the guard prints per-OS install commands
+# plus a minimal provider recipe. Nous Research is the house example — Hermes
+# users already hold that key (the `nous` provider in the Hermes config).
+PI_MISSING_NOTE = """\
+pi not found (looked for: {pi}).
+
+Install pi:
+  Linux / Windows:  curl -fsSL https://pi.dev/install.sh | sh
+  macOS (Homebrew): brew install pi-coding-agent
+
+Then point pi at any OpenAI-compatible provider. Example — Nous Research:
+
+  ~/.pi/agent/models.json:
+  {{
+    "providers": {{
+      "nous": {{
+        "baseUrl": "https://inference-api.nousresearch.com/v1",
+        "api": "openai-completions",
+        "apiKey": "$NOUS_API_KEY",
+        "models": [{{ "id": "z-ai/glm-5.3" }}]
+      }}
+    }}
+  }}
+
+  export NOUS_API_KEY=***   # the Hermes `nous` provider key works
+  Model ids: https://hermes-agent.nousresearch.com/docs/api/model-catalog.json
+
+No model yet? Build the grammar job without calling one:
+  make grammar GRAMMAR_RUNNER=stub
+"""
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -158,6 +191,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         prompt = job.read_text(encoding="utf-8")
     except OSError as exc:
         console.fail(f"cannot read job {job}: {exc}")
+        return EXIT_USAGE
+
+    if shutil.which(PI) is None:
+        console.fail(PI_MISSING_NOTE.format(pi=PI))
         return EXIT_USAGE
 
     console.title("pi", note=f"{console.rel(job)} · {prompt.count(chr(10))} lines")

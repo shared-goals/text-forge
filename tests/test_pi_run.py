@@ -89,6 +89,28 @@ class TestStream:
         assert "Готово" in proc.stderr
 
 
+class TestMissingPi:
+    def test_missing_pi_prints_install_and_provider_recipe(self, tmp_path):
+        """A missing pi binary must not dead-end in a FileNotFoundError.
+
+        Grammar (`make grammar`) is a requested feature, so the guard is an
+        onboarding surface: per-OS install commands plus a minimal provider
+        recipe (OpenAI-compatible, Nous Research as the house example).
+        """
+        job = make_job(tmp_path)
+        proc = run(job, tmp_path / "no-such-pi")
+        assert proc.returncode == 2
+        # Per-OS install commands.
+        assert "curl -fsSL https://pi.dev/install.sh | sh" in proc.stderr
+        assert "brew install pi-coding-agent" in proc.stderr
+        # Provider recipe: OpenAI-compatible endpoint example.
+        assert "https://inference-api.nousresearch.com/v1" in proc.stderr
+        assert "openai-completions" in proc.stderr
+        assert "$NOUS_API_KEY" in proc.stderr
+        # The stub escape hatch for grammar users without a model yet.
+        assert "GRAMMAR_RUNNER=stub" in proc.stderr
+
+
 class TestUsage:
     def test_missing_job_file_exits_2(self, tmp_path):
         proc = run(tmp_path / "nope.md", fake_pi(tmp_path, STREAM))

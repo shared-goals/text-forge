@@ -465,6 +465,48 @@ boolean `True`), which is what the tests in `tests/test_workflow_files.py` and
   generated, so the upgrade is a one-line diff in each repo.
 - Only this toolkit repo itself may follow `@main`; content repos should not.
 
+## Grammar jobs and the pi runner
+
+The optional grammar check (`make grammar` in a content repo) runs its prompt
+job through [pi](https://pi.dev) — a minimal terminal agent. If pi is missing,
+`scripts/pi-run.py` prints install commands instead of a traceback.
+
+Install pi:
+
+```bash
+# Linux / Windows (WSL)
+curl -fsSL https://pi.dev/install.sh | sh
+# macOS (Homebrew)
+brew install pi-coding-agent
+```
+
+Then point pi at any OpenAI-compatible provider in `~/.pi/agent/models.json`.
+House example — Nous Research (Hermes users: the `nous` provider key from the
+Hermes config works):
+
+```json
+{
+  "providers": {
+    "nous": {
+      "baseUrl": "https://inference-api.nousresearch.com/v1",
+      "api": "openai-completions",
+      "apiKey": "$NOUS_API_KEY",
+      "models": [{ "id": "z-ai/glm-5.3" }]
+    }
+  }
+}
+```
+
+`export NOUS_API_KEY=…` in the shell that starts pi is enough — `apiKey` values
+support `$NAME`/`${NAME}` env interpolation. Model ids:
+https://hermes-agent.nousresearch.com/docs/api/model-catalog.json
+
+No model yet? Build the job without calling one:
+
+```bash
+make grammar GRAMMAR_RUNNER=stub
+```
+
 ## Plugin configuration
 
 ```yaml
