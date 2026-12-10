@@ -227,7 +227,7 @@ class TestWorkflowFacade:
         }
         assert facade["concurrency"] == {"group": "pages", "cancel-in-progress": True}
         job = facade["jobs"]["publish"]
-        assert job["uses"] == "shared-goals/text-forge/.github/workflows/publish.yml@v1"
+        assert job["uses"] == "shared-goals/text-forge/.github/workflows/publish.yml@v2"
         assert job["with"] == {
             "mkdocs_config": "mkdocs.yml",
             "docs_dir": "text",

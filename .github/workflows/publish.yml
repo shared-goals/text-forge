@@ -4,11 +4,12 @@
 #
 #   jobs:
 #     publish:
-#       uses: shared-goals/text-forge/.github/workflows/publish.yml@v1
+#       uses: shared-goals/text-forge/.github/workflows/publish.yml@v2
 #       with:
 #         docs_dir: text
 #
-# The `@v1` tag is the support contract: content repos may follow `@main` while
+# The `@v2` tag is the support contract (v1 is a legacy tag predating this
+# workflow): content repos may follow `@main` while
 # they are the only consumer, but a facade should pin the major ref so a breaking
 # change in this workflow cannot silently break a downstream site.
 #
