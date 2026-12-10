@@ -5,7 +5,7 @@ The command classifies target-repo files into three groups:
 - GENERATED: owned by text-forge, overwritten on every `--apply`
   (`.github/workflows/publish.yml`, the marked Makefile block);
 - SEED: created only when missing, never rewritten afterwards
-  (`mkdocs.yml`, `epub/book_meta.yml`, `.gitignore` lines);
+  (`mkdocs.yml`, `.gitignore` lines);
 - NEVER TOUCHED: everything under docs_dir and any author-written Makefile target.
 
 Fixtures live in `tests/fixtures/install/<name>/`; each test copies one into a tmp
@@ -48,7 +48,6 @@ WRITABLE = {
     WORKFLOW,
     "Makefile",
     "mkdocs.yml",
-    "epub/book_meta.yml",
     ".gitignore",
 }
 
@@ -187,7 +186,10 @@ class TestDryRun:
         assert statuses[WORKFLOW] == "planned"
         assert statuses["Makefile"] == "planned"
         assert statuses["mkdocs.yml"] == "planned"
-        assert statuses["epub/book_meta.yml"] == "planned"
+        # The EPUB metadata template lives in the text-forge package data
+        # (build reads it via _get_data_path); a repo-level copy would never
+        # be read, so install must not seed one.
+        assert "epub/book_meta.yml" not in statuses
         assert statuses[".gitignore"] == "planned"
 
     def test_dry_run_reports_the_conflict_without_touching_the_author_target(
@@ -342,12 +344,13 @@ class TestSeedFiles:
             "notes/2024-02-first.md",
         ]
 
-    def test_book_meta_seed_is_minimal_yaml(self, tmp_path):
+    def test_book_meta_is_not_seeded_pipeline_ships_its_own_template(self, tmp_path):
+        """The EPUB metadata template is package data (`_get_data_path`), never
+        a repo file — a seeded copy would be dead weight nothing reads."""
         repo = _seed_fixture(tmp_path, "bare")
         report = install_repo(repo, apply=True)
-        assert _entry(report, "epub/book_meta.yml").klass == SEED
-        meta = _load_yaml(repo / "epub" / "book_meta.yml")
-        assert isinstance(meta, dict) and meta
+        assert "epub/book_meta.yml" not in _statuses(report)
+        assert not (repo / "epub" / "book_meta.yml").exists()
 
     def test_gitignore_lines_are_appended_when_absent(self, tmp_path):
         repo = _seed_fixture(tmp_path, "bare")
@@ -372,23 +375,19 @@ class TestSeedFiles:
 
     def test_seed_files_are_never_overwritten_on_rerun(self, tmp_path):
         # Seeds keep author edits: mkdocs.yml is touched only for the plugin
-        # entry (asserted separately), and book_meta.yml is never rewritten.
+        # entry (asserted separately); install seeds no other config file.
         repo = _seed_fixture(tmp_path, "bare")
         install_repo(repo, apply=True)
         (repo / "mkdocs.yml").write_text(
             "site_name: hand written\ndocs_dir: text\nplugins:\n  - search:\n"
         )
-        (repo / "epub" / "book_meta.yml").write_text("title: mine\n")
         report = install_repo(repo, apply=True)
         config = (repo / "mkdocs.yml").read_text()
         assert "site_name: hand written" in config
         assert "  - search:" in config  # the author's plugin list survives
         assert "  - text-forge:" in config  # the only thing install adds
-        assert (repo / "epub" / "book_meta.yml").read_text() == "title: mine\n"
-        # The plugin entry was still added (that is the one allowed edit), while
-        # the seed-only file book_meta.yml was left completely alone.
+        # The plugin entry was still added — the one allowed edit.
         assert _entry(report, "mkdocs.yml").action == UPDATED
-        assert _entry(report, "epub/book_meta.yml").action == IDENTICAL
 
     def test_custom_mkdocs_only_gets_the_plugin_entry(self, tmp_path):
         repo = _seed_fixture(tmp_path, "custom-config")
@@ -546,13 +545,7 @@ class TestReport:
     def test_cli_output_names_each_file_and_action(self, tmp_path):
         repo = _seed_fixture(tmp_path, "author-makefile")
         result = _run_cli(["install", "--dir", str(repo), "--apply"])
-        for path in (
-            WORKFLOW,
-            "Makefile",
-            "mkdocs.yml",
-            "epub/book_meta.yml",
-            ".gitignore",
-        ):
+        for path in (WORKFLOW, "Makefile", "mkdocs.yml", ".gitignore"):
             assert path in result.output, path
         assert "serve" in result.output
 
@@ -560,7 +553,7 @@ class TestReport:
         repo = _seed_fixture(tmp_path, "custom-config")
         install_repo(repo, apply=True)
         result = _run_cli(["install", "--dir", str(repo), "--apply"])
-        assert "epub/book_meta.yml" in result.output
+        assert "epub" not in result.output
         assert "created" not in result.output
 
     def test_cli_reports_nothing_to_do_on_a_clean_reapply(self, tmp_path):
