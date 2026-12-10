@@ -62,7 +62,7 @@ Then point pi at any OpenAI-compatible provider. Example — Nous Research:
         "baseUrl": "https://inference-api.nousresearch.com/v1",
         "api": "openai-completions",
         "apiKey": "$NOUS_API_KEY",
-        "models": [{{ "id": "z-ai/glm-5.3" }}]
+        "models": [{{ "id": "z-ai/glm-5.3-flash" }}]
       }}
     }}
   }}
