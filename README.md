@@ -347,6 +347,23 @@ Options:
 
 ## Bootstrap a content repo: `text-forge install`
 
+### The HTTPS door (existing repos)
+
+Read the script first, then run it in your text repo: it installs uv
+(user-level, no sudo) and the `sg-text-forge` CLI, checks pandoc (EPUB only),
+then previews what `text-forge install` would do. Nothing is written until
+`--apply`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/shared-goals/text-forge/main/scripts/install.sh | less  # read it
+curl -fsSL https://raw.githubusercontent.com/shared-goals/text-forge/main/scripts/install.sh | sh      # dry run
+curl -fsSL https://raw.githubusercontent.com/shared-goals/text-forge/main/scripts/install.sh | sh -s -- --apply
+```
+
+Requires `sg-text-forge` ≥ 0.9 (the `install` command); the script installs
+the latest PyPI release. New repos can instead start from the text-template
+repository once it exists.
+
 `text-forge install` writes the publishing plumbing into a content repo so a push
 publishes a site, without hand-copying workflow YAML. It is **dry-run by default**:
 nothing is written until you pass `--apply`.
